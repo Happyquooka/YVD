@@ -3,6 +3,7 @@ FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
@@ -30,4 +31,4 @@ RUN mkdir -p /app/output /app/workspace \
     && chown -R yvd:yvd /app
 
 USER yvd
-CMD ["python", "app/main.py"]
+CMD ["python", "-m", "app.main"]
