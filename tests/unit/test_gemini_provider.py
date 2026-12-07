@@ -1,48 +1,60 @@
 import pytest
 
-import app.providers.llm.gemini as gemini
+import app.providers.llm.gemini as llm_provider
 
 
-def test_get_llm_uses_supported_default_model(monkeypatch):
+def test_groq_is_primary_and_uses_configured_model(monkeypatch):
     captured = {}
 
-    class FakeChatGoogleGenerativeAI:
+    class FakeGroq:
         def __init__(self, **kwargs):
             captured.update(kwargs)
 
-    monkeypatch.setattr(
-        gemini, "ChatGoogleGenerativeAI", FakeChatGoogleGenerativeAI
-    )
-    monkeypatch.setenv("GEMINI_API_KEY", "unit-test-key")
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setattr(llm_provider, "ChatGroq", FakeGroq)
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-key")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
-    gemini.get_llm(temperature=0.1)
+    model = llm_provider.get_llm(temperature=0.1)
 
-    assert captured["model"] == "gemini-3.5-flash-lite"
-    assert captured["google_api_key"] == "unit-test-key"
+    assert isinstance(model, FakeGroq)
+    assert captured["model"] == "openai/gpt-oss-120b"
+    assert captured["api_key"] == "groq-test-key"
     assert captured["temperature"] == 0.1
 
 
-def test_get_llm_respects_model_override(monkeypatch):
+def test_gemini_is_optional_fallback(monkeypatch):
     captured = {}
 
-    class FakeChatGoogleGenerativeAI:
+    class FakeGemini:
         def __init__(self, **kwargs):
-            captured.update(kwargs)
+            captured["gemini"] = kwargs
 
-    monkeypatch.setattr(
-        gemini, "ChatGoogleGenerativeAI", FakeChatGoogleGenerativeAI
-    )
-    monkeypatch.setenv("GEMINI_API_KEY", "unit-test-key")
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-test-model")
+    class FakeGroq:
+        def __init__(self, **kwargs):
+            captured["groq"] = kwargs
 
-    gemini.get_llm()
+        def with_fallbacks(self, fallbacks):
+            captured["fallbacks"] = fallbacks
+            return self
 
-    assert captured["model"] == "gemini-test-model"
+    monkeypatch.setattr(llm_provider, "ChatGroq", FakeGroq)
+    monkeypatch.setattr(llm_provider, "ChatGoogleGenerativeAI", FakeGemini)
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test-key")
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+
+    model = llm_provider.get_llm()
+
+    assert isinstance(model, FakeGroq)
+    assert captured["groq"]["model"] == "openai/gpt-oss-120b"
+    assert captured["gemini"]["model"] == "gemini-3.5-flash-lite"
+    assert len(captured["fallbacks"]) == 1
 
 
-def test_get_llm_rejects_missing_api_key(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+def test_missing_groq_key_fails_clearly(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
-    with pytest.raises(RuntimeError, match="GEMINI_API_KEY is required"):
-        gemini.get_llm()
+    with pytest.raises(RuntimeError, match="GROQ_API_KEY is required"):
+        llm_provider.get_llm()
