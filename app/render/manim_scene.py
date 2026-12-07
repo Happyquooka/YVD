@@ -2,7 +2,7 @@
 import json,os,numpy as np
 from manim import *
 SCENES=json.loads(open(os.environ["YVD_SCENES_FILE"],encoding="utf-8").read())
-config.pixel_width=int(os.getenv("YVD_WIDTH","1920"));config.pixel_height=int(os.getenv("YVD_HEIGHT","1080"));config.frame_rate=30;config.background_color="#090D18"
+config.pixel_width=int(os.getenv("YVD_WIDTH","1920"));config.pixel_height=int(os.getenv("YVD_HEIGHT","1080"));config.frame_width=config.frame_height*config.pixel_width/config.pixel_height;config.frame_rate=30;config.background_color="#090D18"
 B="#55C7F7";G="#FFD166";P="#FF6B9A";N="#72E0A4";W="#F3F6FF";M="#A8B3C7"
 def t(s,size=25,color=W):return Text(str(s)[:68],font="DejaVu Sans",font_size=size,color=color)
 class ExplainerScene(Scene):
