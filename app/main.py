@@ -1,56 +1,70 @@
-import os
-import uuid
 import argparse
+import re
 import sys
+import uuid
+
 from app.config import get_settings
 from app.logging_config import setup_logging
 from app.schemas import JobInputConfig
 from app.state import StudioState
 from app.graph.nodes import build_video_studio_graph
 
-def main():
-    parser = argparse.ArgumentParser(description="AI YouTube Video Studio Execution CLI")
-    parser.add_argument("--topic", type=str, default="The Architecture of Agentic AI Systems", help="Video topic")
-    parser.add_argument("--duration", type=int, default=5, help="Video duration in minutes")
-    parser.add_argument("--style", type=str, default="educational", help="Content style")
-    parser.add_argument("--format", type=str, default="both", help="Output format: long_form, shorts, both")
-    parser.add_argument("--quality", type=str, default="ultra", help="Quality preset: draft, standard, ultra")
-    parser.add_argument("--voice", type=str, default="en-US-AriaNeural", help="Narration voice")
-    parser.add_argument("--job-id", type=str, default="", help="Optional Job ID")
-    
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="AI YouTube Video Studio")
+    parser.add_argument("--topic", required=True, help="Video topic")
+    parser.add_argument("--duration", type=int, default=5, help="Target duration in minutes")
+    parser.add_argument("--style", default="educational")
+    parser.add_argument("--format", dest="output_format", default="both")
+    parser.add_argument("--language", default="en")
+    parser.add_argument("--quality", default="ultra")
+    parser.add_argument("--voice", default="en-US-AriaNeural")
+    parser.add_argument("--job-id", default="")
     args = parser.parse_args()
-    
+
     settings = get_settings()
     logger = setup_logging(settings.log_level)
-    
-    job_id = args.job_id or f"job_{uuid.uuid4().hex[:8]}"
-    logger.info(f"Starting AI YouTube Video Studio CLI. Job ID: {job_id}")
-    
+    if not settings.gemini_api_key or not settings.gemini_api_key.strip():
+        logger.error("GEMINI_API_KEY is missing. Configure it as a GitHub Actions secret.")
+        sys.exit(2)
+
+    if args.duration < 1 or args.duration > 60:
+        parser.error("--duration must be between 1 and 60 minutes")
+    if args.output_format not in {"long_form", "shorts", "both"}:
+        parser.error("--format must be long_form, shorts, or both")
+    if args.quality not in {"draft", "standard", "ultra"}:
+        parser.error("--quality must be draft, standard, or ultra")
+
+    job_id = args.job_id or f"job_{uuid.uuid4().hex[:10]}"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", job_id):
+        parser.error("--job-id must be 1-64 safe characters (letters, digits, _, ., -)")
+
+    logger.info("Starting YouTube Video Studio. Job ID: %s", job_id)
     input_config = JobInputConfig(
         topic=args.topic,
         duration_minutes=args.duration,
         content_style=args.style,
-        output_format=args.format,
-        language="en",
+        output_format=args.output_format,
+        language=args.language,
         narration_voice=args.voice,
         quality_preset=args.quality,
-        job_id=job_id
-    )
-    
-    initial_state = StudioState(
         job_id=job_id,
-        input_config=input_config
     )
-    
-    graph = build_video_studio_graph()
-    
+    initial_state = StudioState(job_id=job_id, input_config=input_config)
+
     try:
+        graph = build_video_studio_graph()
         final_state = graph.invoke(initial_state)
-        logger.info(f"Job {job_id} completed successfully! Status: {final_state.get('status', 'COMPLETED')}")
-        logger.info(f"Outputs stored in output/{job_id}/")
-    except Exception as e:
-        logger.error(f"Job {job_id} failed with error: {e}")
+        status = getattr(final_state, "status", None)
+        if isinstance(final_state, dict):
+            status = final_state.get("status", status)
+        if status not in {"COMPLETED", "SUCCESS"}:
+            raise RuntimeError(f"Pipeline ended without success (status={status!r}).")
+        logger.info("Job %s completed. Output: output/%s/", job_id, job_id)
+    except Exception:
+        logger.exception("Job %s failed.", job_id)
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
