@@ -1,0 +1,1 @@
+"""YVD application package."""
