@@ -60,6 +60,12 @@ def main() -> None:
             status = final_state.get("status", status)
         if status not in {"COMPLETED", "SUCCESS"}:
             raise RuntimeError(f"Pipeline ended without success (status={status!r}).")
+        qa_results = getattr(final_state, "qa_results", None)
+        if isinstance(final_state, dict):
+            qa_results = final_state.get("qa_results", qa_results)
+        if not qa_results or not qa_results.get("checks_passed", False):
+            failures = (qa_results or {}).get("failures", [])
+            raise RuntimeError(f"Video QA failed; refusing to report success. Details: {failures}")
         logger.info("Job %s completed. Output: output/%s/", job_id, job_id)
     except Exception:
         logger.exception("Job %s failed.", job_id)
