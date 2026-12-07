@@ -118,7 +118,7 @@ jobs:
 
       - name: Upload Production Artifacts
         if: always()
-          uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4
         with:
           name: youtube-studio-output-${{ github.run_id }}
           path: output/
