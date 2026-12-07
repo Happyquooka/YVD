@@ -1,6 +1,7 @@
 import os
 import asyncio
 import edge_tts
+from typing import Optional
 from app.config import get_settings
 
 class TTSEngine:
