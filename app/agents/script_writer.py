@@ -1,62 +1,19 @@
-import logging
+import json
 from app.state import StudioState
-from app.schemas import ScriptOutput, ScriptScene
-
-logger = logging.getLogger("ai_youtube_studio.agents.script_writer")
-
-def script_writer_node(state: StudioState) -> StudioState:
-    logger.info(f"[{state.job_id}] Script Writing Agent generating structured video script.")
-    state.status = "SCRIPTING"
-    state.current_stage = "write_script"
-    
-    try:
-        topic = state.input_config.topic
-        duration = state.input_config.duration_minutes
-        num_scenes = max(3, duration * 2) # ~2 scenes per minute
-        
-        scenes = []
-        scenes.append(ScriptScene(
-            scene_id=1,
-            heading="Introduction & Hook",
-            narration=f"Welcome to today's deep dive into {topic}. Have you ever wondered how foundational paradigms shape our technological landscape? Today, we uncover the exact mechanics.",
-            visual_description="Dynamic title animation with glowing neon typography and particle background.",
-            duration_seconds=15.0,
-            on_screen_text=f"Mastering {topic}"
-        ))
-        
-        for i in range(2, num_scenes):
-            scenes.append(ScriptScene(
-                scene_id=i,
-                heading=f"Core Concept Part {i}",
-                narration=f"Examining dimension {i} of {topic}, we observe robust architectural integration, ensuring high performance, fault tolerance, and seamless modular scalability.",
-                visual_description="Animated architectural diagram illustrating interactive data flow and vector transformations.",
-                duration_seconds=20.0,
-                on_screen_text=f"Principle {i}: Scalability"
-            ))
-            
-        scenes.append(ScriptScene(
-            scene_id=num_scenes,
-            heading="Conclusion & Call to Action",
-            narration=f"In summary, {topic} represents a paradigm shift in modern engineering. If you found this breakdown valuable, be sure to like, subscribe, and drop your thoughts in the comments below.",
-            visual_description="Cinematic closing credits with call to action badges and brand watermark.",
-            duration_seconds=15.0,
-            on_screen_text="Subscribe for More"
-        ))
-        
-        script = ScriptOutput(
-            title=f"The Complete Guide to {topic}",
-            hook=f"Discover how {topic} revolutionizes modern systems.",
-            scenes=scenes,
-            conclusion="Thank you for watching this comprehensive technical breakdown.",
-            call_to_action="Like and Subscribe for weekly AI & Engineering deep dives."
-        )
-        
-        state.script = script.model_dump()
-        state.execution_timing["write_script"] = 1.5
-        logger.info(f"[{state.job_id}] Script generated successfully with {len(scenes)} scenes.")
-    except Exception as e:
-        logger.error(f"[{state.job_id}] Script generation failed: {e}")
-        state.error_details = str(e)
-        state.retry_counts["write_script"] = state.retry_counts.get("write_script", 0) + 1
-        
-    return state
+from app.providers.llm.gemini import get_llm
+def script_writer_node(state:StudioState)->StudioState:
+ state.status="WRITING";c=state.input_config
+ src="\n".join(f"- {s['title']} | {s['url']} | {s['snippet']}" for s in state.research_data.get("sources",[]))
+ prompt=f"""Write an original visual explainer about {c.topic} for a curious beginner. Target {c.duration_minutes} minutes, roughly {c.duration_minutes*125} spoken words. Teach WHY and HOW using analogies and stepwise reveals. No filler, invented statistics, stock footage, or text slides. Every scene needs a concrete vector animation. Create 6-12 scenes. visual_type must be concept, neural_network, graph, vector, matrix, timeline, equation, comparison, or flow. Return ONLY JSON:
+{{"title":"...","hook":"...","description":"...","tags":["..."],"conclusion":"...","scenes":[{{"scene_id":1,"title":"...","narration":"spoken explanation","visual_type":"vector","visual_description":"specific geometry and motion","key_points":["..."],"on_screen_text":"short label"}}]}}
+EDITORIAL REVIEW:\n{state.research_data.get('editorial_fact_check','')}\nSOURCES:\n{src}"""
+ raw=str(get_llm(.65).invoke(prompt).content).strip()
+ if raw.startswith(chr(96)*3):raw=raw.split("\n",1)[-1].rsplit(chr(96)*3,1)[0].strip()
+ data=json.loads(raw);scenes=data.get("scenes",[])
+ if len(scenes)<4:raise RuntimeError("Generated script has fewer than four scenes.")
+ allowed={"concept","neural_network","graph","vector","matrix","timeline","equation","comparison","flow"}
+ for i,s in enumerate(scenes,1):
+  s["scene_id"]=i
+  if s.get("visual_type") not in allowed:s["visual_type"]="concept"
+  if len(s.get("narration","").split())<12:raise RuntimeError(f"Scene {i} narration too short.")
+ state.script=data;return state

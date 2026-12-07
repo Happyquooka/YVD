@@ -1,141 +1,83 @@
-name: Generate YouTube Video Studio Production
-
+name: Generate Manim Explainer Video
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Video Topic / Subject"
+        description: "What should the explainer teach?"
         required: true
         default: "The Architecture of Agentic AI Systems"
         type: string
       duration_minutes:
-        description: "Target Duration in Minutes"
+        description: "Target narration length"
         required: true
-        default: "5"
+        default: "3"
         type: choice
-        options: ["2", "3", "5", "8", "10", "12"]
-      content_style:
-        description: "Content Style"
-        required: true
-        default: "educational"
-        type: choice
-        options: [educational, documentary, cinematic, technical, explainer]
+        options: ["2","3","5","8","10","12"]
       output_format:
-        description: "Output Format"
+        description: "Aspect ratio"
         required: true
         default: "both"
         type: choice
-        options: [long_form, shorts, both]
-      language:
-        description: "Language"
-        required: true
-        default: "en"
-        type: string
+        options: [long_form,shorts,both]
       narration_voice:
-        description: "Narration Voice (Edge TTS)"
+        description: "Edge TTS voice"
         required: true
         default: "en-US-AriaNeural"
         type: string
       quality_preset:
-        description: "Quality Preset"
+        description: "Render preset"
         required: true
         default: "ultra"
         type: choice
-        options: [draft, standard, ultra]
+        options: [draft,standard,ultra]
       job_id:
-        description: "Custom Job ID (Optional)"
+        description: "Optional job ID"
         required: false
-        default: ""
         type: string
-
-  push:
-    branches:
-      - Chatgpt
-
 permissions:
   contents: read
-  packages: write
-
 concurrency:
   group: yvd-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  IMAGE_NAME: ghcr.io/happyquooka/yvd
-  IMAGE_TAG: chatgpt
-
 jobs:
-  build-and-generate:
+  generate:
     runs-on: ubuntu-latest
     environment: Prod
-    timeout-minutes: 180
-
+    timeout-minutes: 300
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: gemini-2.5-flash
+      PYTHONUNBUFFERED: "1"
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Validate Gemini secret before expensive work
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          if [ -z "$GEMINI_API_KEY" ]; then
-            echo "::error::GEMINI_API_KEY is empty or unavailable. Add it under Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          echo "Gemini API secret is present."
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and publish runtime image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
-          cache-from: type=gha,scope=yvd-runtime
-          cache-to: type=gha,mode=max,scope=yvd-runtime
-
-      - name: Run video generation inside Docker
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          VIDEO_TOPIC: ${{ inputs.topic || 'The Architecture of Agentic AI Systems' }}
-          VIDEO_DURATION: ${{ inputs.duration_minutes || '5' }}
-          VIDEO_STYLE: ${{ inputs.content_style || 'educational' }}
-          VIDEO_FORMAT: ${{ inputs.output_format || 'both' }}
-          VIDEO_LANGUAGE: ${{ inputs.language || 'en' }}
-          VIDEO_VOICE: ${{ inputs.narration_voice || 'en-US-AriaNeural' }}
-          VIDEO_QUALITY: ${{ inputs.quality_preset || 'ultra' }}
-          VIDEO_JOB_ID: ${{ inputs.job_id || '' }}
+          python-version: "3.11"
+          cache: pip
+      - name: Install Manim system libraries
         run: |
-          set -euo pipefail
-          JOB_ID="$VIDEO_JOB_ID"
-          if [ -z "$JOB_ID" ]; then
-            JOB_ID="gh_job_${GITHUB_RUN_ID}"
-          fi
-
-          mkdir -p output workspace
-          # The image runs as UID 10001 (yvd). These are ephemeral runner
-          # directories mounted into the container, so grant the container user
-          # write access while keeping the files readable by the artifact step.
-          chmod -R a+rwX output workspace
-          docker pull "$IMAGE_NAME:$IMAGE_TAG"
-
-          docker run --rm --workdir /app             --name "yvd-${GITHUB_RUN_ID}"             --init             --env GEMINI_API_KEY             --env VIDEO_TOPIC             --env VIDEO_DURATION             --env VIDEO_STYLE             --env VIDEO_FORMAT             --env VIDEO_LANGUAGE             --env VIDEO_VOICE             --env VIDEO_QUALITY             --env JOB_ID             --volume "$GITHUB_WORKSPACE/output:/app/output"             --volume "$GITHUB_WORKSPACE/workspace:/app/workspace"             "$IMAGE_NAME:$IMAGE_TAG"             sh -lc 'python -m app.main               --topic "$VIDEO_TOPIC"               --duration "$VIDEO_DURATION"               --style "$VIDEO_STYLE"               --format "$VIDEO_FORMAT"               --language "$VIDEO_LANGUAGE"               --quality "$VIDEO_QUALITY"               --voice "$VIDEO_VOICE"               --job-id "$JOB_ID"'
-
-      - name: Upload production artifacts
-        if: always()
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg build-essential pkg-config libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-0 libffi-dev fonts-dejavu-core fontconfig
+          fc-cache -f
+      - name: Validate secret
+        run: |
+          test -n "$GEMINI_API_KEY" || { echo "::error::Add GEMINI_API_KEY to Environment Prod"; exit 1; }
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip wheel
+          python -m pip install -e .
+      - name: Validate renderer toolchain
+        run: |
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+          python -c "import manim,langgraph,edge_tts; print('Manim',manim.__version__)"
+      - name: Generate explainer
+        run: |
+          python -m app.main --topic "${{ inputs.topic }}" --duration "${{ inputs.duration_minutes || '3' }}" --style intuitive_explainer --format "${{ inputs.output_format || 'both' }}" --quality "${{ inputs.quality_preset || 'ultra' }}" --voice "${{ inputs.narration_voice || 'en-US-AriaNeural' }}" --job-id "${{ inputs.job_id }}"
+      - name: Upload production package
         uses: actions/upload-artifact@v4
         with:
-          name: youtube-studio-output-${{ github.run_id }}
+          name: yvd-explainer-${{ github.run_id }}
           path: output/
-          retention-days: 7
           if-no-files-found: error
+          retention-days: 14

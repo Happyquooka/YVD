@@ -1,9 +1,9 @@
-# Architecture & System Design
+# Architecture
 
-The Production-Grade Agentic AI YouTube Video Studio is built around a deterministic, state-driven LangGraph architecture. Rather than relying on simple prompt chaining or unstructured LLM scripts, the studio enforces strict Pydantic schemas, isolated stage execution, automated fallback protection, and programmatic multi-format rendering.
+LangGraph orchestrates research, editorial fact review, script writing, storyboard validation, narration, Manim rendering, QA, and packaging. Nodes fail fast; missing or invalid artifacts stop the run.
 
-## Key Architectural Principles
-1. **Typed State Machine**: All pipeline data flows through a centralized `StudioState` Pydantic model with explicit node transitions.
-2. **Modular Provider Abstraction**: LLM, search, TTS, and asset discovery providers are isolated behind clean interfaces, allowing seamless swapping without core code modifications.
-3. **Safe Rendering**: Prevents arbitrary LLM code execution by mapping verified structured specs to trusted rendering templates and allowlisted primitives.
-4. **Resilient QA & Retry**: Automated FFprobe/FFmpeg verification intercepts corrupted outputs and triggers stage-specific retries.
+Each script scene has a constrained visual type. Manim maps types to original vector compositions and keeps each composition visible for the matching narration duration. Horizontal and vertical renders are created separately.
+
+Manim creates silent animation; FFmpeg muxes Edge TTS narration. ffprobe must detect audio and video streams and a plausible duration. No placeholder files or silent fallbacks are accepted.
+
+GitHub Actions runs directly on ubuntu-latest to avoid Docker bind-mount ownership issues. Artifacts upload only after successful application completion.
