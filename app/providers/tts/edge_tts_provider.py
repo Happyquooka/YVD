@@ -1,31 +1,51 @@
 import os
-import asyncio
+import subprocess
+from typing import Optional
+
 import edge_tts
+
 from app.config import get_settings
 
+
 class TTSEngine:
-    async def synthesize(self, text: str, output_path: str, voice: Optional[str] = None) -> float:
+    async def synthesize(
+        self, text: str, output_path: str, voice: Optional[str] = None
+    ) -> float:
+        if not text or not text.strip():
+            raise ValueError("TTS input text cannot be empty.")
+
         settings = get_settings()
-        v = voice or settings.tts_voice or "en-US-AriaNeural"
-        
-        # If running in offline test mode without network or dummy key, generate silent or synthetic WAV/MP3
+        selected_voice = voice or settings.tts_voice or "en-US-AriaNeural"
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+
+        # Fail closed: never substitute silence or fabricated MP3 bytes.
+        communicate = edge_tts.Communicate(text.strip(), selected_voice)
+        await communicate.save(output_path)
+
+        if not os.path.isfile(output_path) or os.path.getsize(output_path) < 256:
+            raise RuntimeError(f"Edge TTS did not produce a valid audio file: {output_path}")
+
+        result = subprocess.run(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                output_path,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         try:
-            communicate = edge_tts.Communicate(text, v)
-            await communicate.save(output_path)
-            # Estimate duration based on word count (~150 words per minute)
-            words = len(text.split())
-            duration = max(3.0, (words / 150.0) * 60.0)
-            return duration
-        except Exception as e:
-            # Fallback: create a valid silent or tone MP3/WAV using ffmpeg if available or empty file
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            # Generate 3 seconds of silence using ffmpeg or write placeholder
-            ret = os.system(f"ffmpeg -f lavfi -i anullsrc=r=44100:cl=mono -t 3 -q:a 9 -acodec libmp3lame '{output_path}' -y >/dev/null 2>&1")
-            if ret != 0:
-                with open(output_path, "wb") as f:
-                    f.write(b"ID3" + b"\x00" * 100) # dummy mp3 header bytes
-            words = len(text.split())
-            return max(3.0, (words / 150.0) * 60.0)
+            duration = float(result.stdout.strip())
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f"Could not read generated audio duration: {output_path}") from exc
+
+        if duration <= 0:
+            raise RuntimeError(f"Generated audio has an invalid duration: {output_path}")
+        return duration
+
 
 def get_tts_engine() -> TTSEngine:
     return TTSEngine()
