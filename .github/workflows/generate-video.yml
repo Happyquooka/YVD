@@ -1,6 +1,7 @@
 
 name: Generate YouTube Video Studio Production
 
+
 on:
   workflow_dispatch:
     inputs:
@@ -9,6 +10,21 @@ on:
         required: true
         default: 'The Architecture of Agentic AI Systems'
         type: string
+  push:
+    branches:
+      - main
+
+# on:
+#   workflow_dispatch:
+#     inputs:
+#       topic:
+#         description: 'Video Topic / Subject'
+#         required: true
+#         default: 'The Architecture of Agentic AI Systems'
+#         type: string
+#   push:
+#     branches:
+#       - main
 
       duration_minutes:
         description: 'Target Duration in Minutes'
