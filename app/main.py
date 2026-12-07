@@ -10,7 +10,9 @@ def main():
  cfg=JobInputConfig(topic=a.topic,duration_minutes=a.duration,content_style=a.style,output_format=a.output_format,language=a.language,narration_voice=a.voice,quality_preset=a.quality,job_id=job)
  try:
   result=build_video_studio_graph().invoke(StudioState(job_id=job,input_config=cfg))
-  if result.status!="COMPLETED" or not result.qa_results.get("passed"):raise RuntimeError(f"QA failed: {result.status}")
+  status=result.get("status") if isinstance(result,dict) else result.status
+  qa=result.get("qa_results",{}) if isinstance(result,dict) else result.qa_results
+  if status!="COMPLETED" or not qa.get("passed"):raise RuntimeError(f"QA failed: {status}; {qa}")
   print(f"SUCCESS: output/{job}")
  except Exception as e:print(f"FAILED: {e}",file=sys.stderr);raise
 if __name__=="__main__":main()

@@ -13,9 +13,9 @@ def renderer_node(state:StudioState)->StudioState:
  state.status="RENDERING";root=Path("output")/state.job_id;root.mkdir(parents=True,exist_ok=True);dur={x["scene_id"]:x["duration"] for x in state.narration_manifest["items"]};scenes=[]
  for s in state.storyboard["scenes"]:
   x=dict(s);x["duration"]=dur[s["scene_id"]];scenes.append(x)
- audio=state.narration_manifest["combined_audio_path"];fmt=state.input_config.output_format;out={}
+ audio=state.narration_manifest["combined_audio_path"];fmt=state.input_config.output_format;quality=state.input_config.quality_preset;w,h={"draft":(854,480),"standard":(1280,720),"ultra":(1920,1080)}[quality];out={}
  if fmt in ("long_form","both"):
-  v=render(scenes,1920,1080,root/"render16x9","long_form");p=str(root/"long_form.mp4");mux(v,audio,p);out["long_form_path"]=p
+  v=render(scenes,w,h,root/"render16x9","long_form");p=str(root/"long_form.mp4");mux(v,audio,p);out["long_form_path"]=p
  if fmt in ("shorts","both"):
-  v=render(scenes,1080,1920,root/"render9x16","shorts");p=str(root/"shorts.mp4");mux(v,audio,p);out["shorts_path"]=p
- state.render_manifest={"status":"RENDERED","engine":"Manim Community Edition","outputs":out};return state
+  v=render(scenes,int(h*9/16),h,root/"render9x16","shorts");p=str(root/"shorts.mp4");mux(v,audio,p);out["shorts_path"]=p
+ state.render_manifest={"status":"RENDERED","engine":"Manim Community Edition","resolution_preset":quality,"outputs":out};return state

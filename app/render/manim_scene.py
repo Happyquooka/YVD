@@ -8,9 +8,12 @@ def t(s,size=25,color=W):return Text(str(s)[:68],font="DejaVu Sans",font_size=si
 class ExplainerScene(Scene):
  def construct(self):
   for x in SCENES:
-   start=self.time;self.clear();h=t(x.get("title","The idea"),34,G).to_edge(UP,buff=.4);r=Line(LEFT*5.8,RIGHT*5.8,color="#25334B").next_to(h,DOWN,buff=.18)
-   self.play(FadeIn(h,shift=DOWN*.15),Create(r),run_time=.6);v=self.visual(x);self.play(FadeIn(v,shift=UP*.12),run_time=.7)
-   c=t(x.get("on_screen_text") or x.get("visual_description",""),19,M).scale_to_fit_width(11.8).to_edge(DOWN,buff=.3);self.play(FadeIn(c),run_time=.3)
+   start=self.time;self.clear();h=t(x.get("title","The idea"),34,G).to_edge(UP,buff=.4)
+   if config.frame_width<9.5:h.scale_to_fit_width(config.frame_width*.88)
+   r=Line(LEFT*min(5.8,config.frame_width*.42),RIGHT*min(5.8,config.frame_width*.42),color="#25334B").next_to(h,DOWN,buff=.18)
+   self.play(FadeIn(h,shift=DOWN*.15),Create(r),run_time=.6);v=self.visual(x)
+   if config.frame_width<9.5:v.scale_to_fit_width(config.frame_width*.82)
+   c=t(x.get("on_screen_text") or x.get("visual_description",""),19,M).scale_to_fit_width(config.frame_width*.88).to_edge(DOWN,buff=.3);self.play(FadeIn(c),run_time=.3)
    wait=float(x.get("duration",8))-(self.time-start)
    if wait>0:self.wait(wait)
  def visual(self,x):
