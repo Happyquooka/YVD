@@ -17,5 +17,5 @@ def renderer_node(state:StudioState)->StudioState:
  if fmt in ("long_form","both"):
   v=render(scenes,w,h,root/"render16x9","long_form");p=str(root/"long_form.mp4");mux(v,audio,p);out["long_form_path"]=p
  if fmt in ("shorts","both"):
-  v=render(scenes,int(h*9/16),h,root/"render9x16","shorts");p=str(root/"shorts.mp4");mux(v,audio,p);out["shorts_path"]=p
- state.render_manifest={"status":"RENDERED","engine":"Manim Community Edition","resolution_preset":quality,"outputs":out};return state
+  v=render(scenes,h,w,root/"render9x16","shorts");p=str(root/"shorts.mp4");mux(v,audio,p);out["shorts_path"]=p
+ state.render_manifest={"status":"RENDERED","engine":"Manim Community Edition","resolution_preset":quality,"outputs":out,"subtitle_path":state.narration_manifest.get("subtitle_path")};return state

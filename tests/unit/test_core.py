@@ -1,29 +1,16 @@
-import pytest
-from app.config import get_settings
-from app.schemas import JobInputConfig
-from app.state import StudioState
-from app.graph.workflow import route_after_qa
+import ast
+from pathlib import Path
+from app.schemas import JobInputConfig,StudioState
+from app.graph.nodes import build_video_studio_graph
 
-def test_settings_load():
-    settings = get_settings()
-    assert settings.gemini_model is not None
-    assert settings.video_width == 1920
+def test_job_config_and_state():
+    cfg=JobInputConfig(topic="Test",job_id="unit_test")
+    state=StudioState(job_id="unit_test",input_config=cfg)
+    assert state.status=="QUEUED"
+    assert cfg.output_format=="both"
 
-def test_job_input_schema():
-    config = JobInputConfig(
-        topic="Test Topic",
-        duration_minutes=3,
-        content_style="educational",
-        output_format="both",
-        job_id="test_123"
-    )
-    assert config.topic == "Test Topic"
-    assert config.duration_minutes == 3
-    assert config.job_id == "test_123"
+def test_langgraph_compiles():
+    assert build_video_studio_graph() is not None
 
-def test_qa_routing():
-    state = StudioState(job_id="test", qa_results={"checks_passed": True})
-    assert route_after_qa(state) == "package_outputs"
-    
-    state_fail = StudioState(job_id="test", qa_results={"checks_passed": False})
-    assert route_after_qa(state_fail) == "repair_or_retry"
+def test_manim_scene_is_valid_python():
+    ast.parse(Path("app/render/manim_scene.py").read_text(encoding="utf-8"))

@@ -65,12 +65,14 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip wheel
-          python -m pip install -e .
+          python -m pip install -e ".[dev]"
       - name: Validate renderer toolchain
         run: |
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
           python -c "import manim,langgraph,edge_tts; print('Manim',manim.__version__)"
+      - name: Run unit tests
+        run: pytest -q
       - name: Generate explainer
         run: |
           python -m app.main --topic "${{ inputs.topic }}" --duration "${{ inputs.duration_minutes || '3' }}" --style intuitive_explainer --format "${{ inputs.output_format || 'both' }}" --quality "${{ inputs.quality_preset || 'ultra' }}" --voice "${{ inputs.narration_voice || 'en-US-AriaNeural' }}" --job-id "${{ inputs.job_id }}"
