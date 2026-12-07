@@ -67,6 +67,7 @@ env:
 jobs:
   build-and-generate:
     runs-on: ubuntu-latest
+    environment: Prod
     timeout-minutes: 180
 
     steps:
@@ -124,7 +125,7 @@ jobs:
           mkdir -p output workspace
           docker pull "$IMAGE_NAME:$IMAGE_TAG"
 
-          docker run --rm             --name "yvd-${GITHUB_RUN_ID}"             --init             --env GEMINI_API_KEY             --env VIDEO_TOPIC             --env VIDEO_DURATION             --env VIDEO_STYLE             --env VIDEO_FORMAT             --env VIDEO_LANGUAGE             --env VIDEO_VOICE             --env VIDEO_QUALITY             --env JOB_ID             --volume "$GITHUB_WORKSPACE/output:/app/output"             --volume "$GITHUB_WORKSPACE/workspace:/app/workspace"             "$IMAGE_NAME:$IMAGE_TAG"             sh -lc 'python app/main.py               --topic "$VIDEO_TOPIC"               --duration "$VIDEO_DURATION"               --style "$VIDEO_STYLE"               --format "$VIDEO_FORMAT"               --language "$VIDEO_LANGUAGE"               --quality "$VIDEO_QUALITY"               --voice "$VIDEO_VOICE"               --job-id "$JOB_ID"'
+          docker run --rm --workdir /app             --name "yvd-${GITHUB_RUN_ID}"             --init             --env GEMINI_API_KEY             --env VIDEO_TOPIC             --env VIDEO_DURATION             --env VIDEO_STYLE             --env VIDEO_FORMAT             --env VIDEO_LANGUAGE             --env VIDEO_VOICE             --env VIDEO_QUALITY             --env JOB_ID             --volume "$GITHUB_WORKSPACE/output:/app/output"             --volume "$GITHUB_WORKSPACE/workspace:/app/workspace"             "$IMAGE_NAME:$IMAGE_TAG"             sh -lc 'python -m app.main               --topic "$VIDEO_TOPIC"               --duration "$VIDEO_DURATION"               --style "$VIDEO_STYLE"               --format "$VIDEO_FORMAT"               --language "$VIDEO_LANGUAGE"               --quality "$VIDEO_QUALITY"               --voice "$VIDEO_VOICE"               --job-id "$JOB_ID"'
 
       - name: Upload production artifacts
         if: always()
