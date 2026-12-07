@@ -1,48 +1,32 @@
 
 name: Generate YouTube Video Studio Production
 
-
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: 'Video Topic / Subject'
+        description: "Video Topic / Subject"
         required: true
-        default: 'The Architecture of Agentic AI Systems'
+        default: "The Architecture of Agentic AI Systems"
         type: string
-  push:
-    branches:
-      - main
-
-# on:
-#   workflow_dispatch:
-#     inputs:
-#       topic:
-#         description: 'Video Topic / Subject'
-#         required: true
-#         default: 'The Architecture of Agentic AI Systems'
-#         type: string
-#   push:
-#     branches:
-#       - main
 
       duration_minutes:
-        description: 'Target Duration in Minutes'
+        description: "Target Duration in Minutes"
         required: true
-        default: '5'
+        default: "5"
         type: choice
         options:
-          - '2'
-          - '3'
-          - '5'
-          - '8'
-          - '10'
-          - '12'
+          - "2"
+          - "3"
+          - "5"
+          - "8"
+          - "10"
+          - "12"
 
       content_style:
-        description: 'Content Style'
+        description: "Content Style"
         required: true
-        default: 'educational'
+        default: "educational"
         type: choice
         options:
           - educational
@@ -52,9 +36,9 @@ on:
           - explainer
 
       output_format:
-        description: 'Output Format'
+        description: "Output Format"
         required: true
-        default: 'both'
+        default: "both"
         type: choice
         options:
           - long_form
@@ -62,21 +46,21 @@ on:
           - both
 
       language:
-        description: 'Language'
+        description: "Language"
         required: true
-        default: 'en'
+        default: "en"
         type: string
 
       narration_voice:
-        description: 'Narration Voice (Edge TTS)'
+        description: "Narration Voice (Edge TTS)"
         required: true
-        default: 'en-US-AriaNeural'
+        default: "en-US-AriaNeural"
         type: string
 
       quality_preset:
-        description: 'Quality Preset'
+        description: "Quality Preset"
         required: true
-        default: 'ultra'
+        default: "ultra"
         type: choice
         options:
           - draft
@@ -84,15 +68,19 @@ on:
           - ultra
 
       job_id:
-        description: 'Custom Job ID (Optional)'
+        description: "Custom Job ID (Optional)"
         required: false
-        default: ''
+        default: ""
         type: string
+
+  push:
+    branches:
+      - Chatgpt
 
 jobs:
   build-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
 
     concurrency:
       group: video-studio-${{ github.workflow }}-${{ github.ref }}-${{ inputs.job_id || github.run_id }}
@@ -102,15 +90,15 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Python installation and pip dependency caching
+      # Python setup and pip dependency caching
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # Cache downloaded Ubuntu system packages
+      # Cache downloaded Ubuntu packages where available
       - name: Cache APT Packages
         uses: actions/cache@v4
         with:
@@ -135,6 +123,7 @@ jobs:
       # Install Python dependencies
       - name: Install Python Dependencies
         run: |
+          python -m pip install --upgrade pip
           python -m pip install .
 
       # Validate environment
@@ -148,20 +137,38 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+          VIDEO_TOPIC: ${{ inputs.topic || 'The Architecture of Agentic AI Systems' }}
+          VIDEO_DURATION: ${{ inputs.duration_minutes || '5' }}
+          VIDEO_STYLE: ${{ inputs.content_style || 'educational' }}
+          VIDEO_FORMAT: ${{ inputs.output_format || 'both' }}
+          VIDEO_LANGUAGE: ${{ inputs.language || 'en' }}
+          VIDEO_VOICE: ${{ inputs.narration_voice || 'en-US-AriaNeural' }}
+          VIDEO_QUALITY: ${{ inputs.quality_preset || 'ultra' }}
+          VIDEO_JOB_ID: ${{ inputs.job_id || '' }}
+
         run: |
-          JOB_ID="${{ inputs.job_id }}"
+          JOB_ID="$VIDEO_JOB_ID"
 
           if [ -z "$JOB_ID" ]; then
-            JOB_ID="gh_job_${{ github.run_id }}"
+            JOB_ID="gh_job_${GITHUB_RUN_ID}"
           fi
 
+          echo "Starting YouTube Video Studio"
+          echo "Topic: $VIDEO_TOPIC"
+          echo "Duration: $VIDEO_DURATION minutes"
+          echo "Style: $VIDEO_STYLE"
+          echo "Format: $VIDEO_FORMAT"
+          echo "Quality: $VIDEO_QUALITY"
+          echo "Job ID: $JOB_ID"
+
           python app/main.py \
-            --topic "${{ inputs.topic }}" \
-            --duration "${{ inputs.duration_minutes }}" \
-            --style "${{ inputs.content_style }}" \
-            --format "${{ inputs.output_format }}" \
-            --quality "${{ inputs.quality_preset }}" \
-            --voice "${{ inputs.narration_voice }}" \
+            --topic "$VIDEO_TOPIC" \
+            --duration "$VIDEO_DURATION" \
+            --style "$VIDEO_STYLE" \
+            --format "$VIDEO_FORMAT" \
+            --quality "$VIDEO_QUALITY" \
+            --voice "$VIDEO_VOICE" \
             --job-id "$JOB_ID"
 
       # Upload generated videos and artifacts
@@ -173,132 +180,3 @@ jobs:
           path: output/
           retention-days: 7
           if-no-files-found: warn
-
-
-
-
-# name: Generate YouTube Video Studio Production
-
-# on:
-#   workflow_dispatch:
-#     inputs:
-#       topic:
-#         description: 'Video Topic / Subject'
-#         required: true
-#         default: 'The Architecture of Agentic AI Systems'
-#         type: string
-#       duration_minutes:
-#         description: 'Target Duration in Minutes'
-#         required: true
-#         default: '5'
-#         type: choice
-#         options:
-#           - '2'
-#           - '3'
-#           - '5'
-#           - '8'
-#           - '10'
-#           - '12'
-#       content_style:
-#         description: 'Content Style'
-#         required: true
-#         default: 'educational'
-#         type: choice
-#         options:
-#           - educational
-#           - documentary
-#           - cinematic
-#           - technical
-#           - explainer
-#       output_format:
-#         description: 'Output Format'
-#         required: true
-#         default: 'both'
-#         type: choice
-#         options:
-#           - long_form
-#           - shorts
-#           - both
-#       language:
-#         description: 'Language'
-#         required: true
-#         default: 'en'
-#         type: string
-#       narration_voice:
-#         description: 'Narration Voice (Edge TTS)'
-#         required: true
-#         default: 'en-US-AriaNeural'
-#         type: string
-#       quality_preset:
-#         description: 'Quality Preset'
-#         required: true
-#         default: 'ultra'
-#         type: choice
-#         options:
-#           - draft
-#           - standard
-#           - ultra
-#       job_id:
-#         description: 'Custom Job ID (Optional)'
-#         required: false
-#         default: ''
-#         type: string
-
-# jobs:
-#   build-video:
-#     runs-on: ubuntu-latest
-#     timeout-minutes: 45
-#     concurrency:
-#       group: video-studio-${{ github.workflow }}-${{ github.ref }}
-#       cancel-in-progress: false
-
-#     steps:
-#       - name: Checkout Repository
-#         uses: actions/checkout@v4
-
-#       - name: Set up Python 3.11
-#         uses: actions/setup-python@v5
-#         with:
-#           python-version: '3.11'
-#           cache: 'pip'
-
-#       - name: Install System Dependencies
-#         run: |
-#           sudo apt-get update
-#           sudo apt-get install -y ffmpeg libpango1.0-dev pkg-config libcairo2-dev graphviz
-
-#       - name: Install Python Dependencies
-#         run: |
-#           python -m pip install --upgrade pip
-#           pip install .
-
-#       - name: Validate Environment
-#         run: python scripts/validate_environment.py
-
-#       - name: Execute Video Studio Pipeline
-#         env:
-#           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-#           GITHUB_REPOSITORY: ${{ github.repository }}
-#           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-#         run: |
-#           JOB_ID="${{ inputs.job_id }}"
-#           if [ -z "$JOB_ID" ]; then
-#             JOB_ID="gh_job_${{ github.run_id }}"
-#           fi
-          
-#           python app/main.py \
-#             --topic "${{ inputs.topic }}" \
-#             --duration "${{ inputs.duration_minutes }}" \
-#             --style "${{ inputs.content_style }}" \
-#             --format "${{ inputs.output_format }}" \
-#             --quality "${{ inputs.quality_preset }}" \
-#             --voice "${{ inputs.narration_voice }}" \
-#             --job-id "$JOB_ID"
-
-#       - name: Upload Production Artifacts
-#         if: always()
-#         uses: actions/upload-artifact@v4
-#         with:
-#           name: youtube-studio-output-${{ github.run_id }}
-#           path: output/
-#           retention-days: 7
