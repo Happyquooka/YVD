@@ -3,11 +3,11 @@ FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
+# Native libraries required by Manim, Cairo/Pango and FFmpeg.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        build-essential ffmpeg graphviz pkg-config \
@@ -16,13 +16,13 @@ RUN apt-get update \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 
+# Keep dependency layers stable unless project metadata changes.
 COPY pyproject.toml README.md ./
 RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install --upgrade pip setuptools wheel \
     && python -m pip install .
 
 COPY app/ ./app/
-COPY config/ ./config/
 COPY scripts/ ./scripts/
 
 RUN mkdir -p /app/output /app/workspace \
