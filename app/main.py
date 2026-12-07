@@ -46,7 +46,7 @@ def main():
     
     try:
         final_state = graph.invoke(initial_state)
-        logger.info(f"Job {job_id} completed successfully! Status: {final_state.status}")
+        logger.info(f"Job {job_id} completed successfully! Status: {final_state.get('status', 'COMPLETED')}")
         logger.info(f"Outputs stored in output/{job_id}/")
     except Exception as e:
         logger.error(f"Job {job_id} failed with error: {e}")
