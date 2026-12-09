@@ -44,6 +44,7 @@ def check_imports() -> None:
         "httpx",
         "PIL",
         "edge_tts",
+        "manim",
     ]
     for name in required:
         try:
@@ -62,8 +63,8 @@ def check_binaries() -> None:
     record(
         "binary:manim",
         bool(manim),
-        manim or "not found (optional; programmatic renderer is used)",
-        fatal=False,
+        manim or "not found (Manim is required; install project dependencies)",
+        fatal=True,
     )
 
 

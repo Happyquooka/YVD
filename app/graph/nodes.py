@@ -180,7 +180,7 @@ class PipelineNodes:
         existing = (
             RenderManifest.model_validate(state["render_manifest"])
             if state.get("render_manifest")
-            else RenderManifest(job_id=state["job_id"], quality_preset="standard", engine="programmatic")
+            else RenderManifest(job_id=state["job_id"], quality_preset="standard", engine="manim")
         )
         failed = list(dict.fromkeys(existing.failed_formats + [fmt]))
         message = f"{fmt} rendering failed: {type(exc).__name__}: {exc}"

@@ -160,7 +160,7 @@ def build_bookend_request(
         duration=max(1.5, duration),
         primitives=primitives,
         visual_type="typography",
-        renderer="programmatic",
+        renderer="manim",
         motion="zoom_in" if not is_outro else "static",
         aspect=aspect,
         width=width,

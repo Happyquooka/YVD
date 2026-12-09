@@ -9,7 +9,7 @@ to executable code.
 
 - scene id, narration text, duration
 - a list of allowlisted `Primitive` objects
-- visual type, renderer (`programmatic` or `manim`), motion
+- visual type, renderer (`manim` only), motion
 - aspect, width, height, fps
 - output path, optional trusted asset path
 - theme, x264 preset/CRF, transition flag, title override, bookend flag
@@ -34,22 +34,7 @@ Assets are accepted only if they resolve inside the job workspace.
 Any other type fails schema validation. This is a security boundary, not a
 styling preference.
 
-## Programmatic renderer
-
-`app/render/frames.py` draws frames with Pillow and pipes raw RGB frames into
-FFmpeg (`libx264`, `yuv420p`, `+faststart`). It supports:
-
-- animated backgrounds, grid, vignette
-- staggered title and bullet reveals
-- stat and equation emphasis
-- animated bar and line charts
-- images with rounded masks and motion (zoom/pan)
-- theme-driven fonts and colours
-- portrait and landscape layouts
-
-This renderer is the reliable default and the fallback for every scene.
-
-## Manim renderer (optional)
+## Manim renderer (required)
 
 `app/render/manim/renderer.py` writes a JSON scene spec and invokes
 `generic_scene.py` with `manim`. It:
@@ -58,9 +43,9 @@ This renderer is the reliable default and the fallback for every scene.
 - passes the spec through the environment, never through generated code
 - enforces a timeout (`MANIM_TIMEOUT_SECONDS`)
 - conforms the result to the exact requested size/fps/duration with FFmpeg
-- returns `None` on any failure so the caller falls back to programmatic
+- raises a render error on any failure; no alternate renderer is invoked
 
-Manim is never required. `ENABLE_MANIM=false` forces programmatic rendering.
+Manim is mandatory for all animated scenes and bookends. `ENABLE_MANIM=false` is rejected during runtime validation.
 
 ## Composition
 

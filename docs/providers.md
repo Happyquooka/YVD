@@ -93,8 +93,8 @@ Interface: `app/providers/assets/base.py`
 - Size, MIME, and dimension checks.
 - Records source URL, download URL, local path, author, licence, attribution,
   dimensions, and byte size.
-- Any failure becomes a missing asset; the renderer always has a programmatic
-  fallback.
+- Any failure becomes a missing asset; Manim renders the scene using its
+  validated primitives.
 
 ### Null (`none`)
 - Used when `ENABLE_ASSETS=false` or in test mode.

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import importlib.util
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -117,6 +118,16 @@ class Settings(BaseSettings):
     manim_timeout_seconds: int = Field(default=600, ge=60, le=3600)
     python_executable: str = "python3"
 
+    @field_validator("openrouter_api_key", "groq_api_key", mode="before")
+    @classmethod
+    def _clean_api_keys(cls, value: str) -> str:
+        if value is None:
+            return ""
+        value = str(value).strip()
+        if any(not 33 <= ord(char) <= 126 for char in value):
+            raise ValueError("API keys must contain printable ASCII only; embedded whitespace/newlines are invalid")
+        return value
+
     @field_validator("log_level")
     @classmethod
     def _valid_log_level(cls, value: str) -> str:
@@ -192,6 +203,13 @@ class Settings(BaseSettings):
         Raises ``ConfigError`` for problems that make a production run unsafe.
         """
         warnings: list[str] = []
+        if not self.enable_manim:
+            raise ConfigError("ENABLE_MANIM must be true: this project is configured for Manim-only rendering")
+        if shutil.which("manim") is None or importlib.util.find_spec("manim") is None:
+            raise ConfigError(
+                "Manim is required but not installed. Install the project with `pip install -e '.[dev]'` "
+                "after installing libcairo2-dev, libpango1.0-dev, and pkg-config."
+            )
         if require_media_tools:
             for tool in ("ffmpeg", "ffprobe"):
                 if shutil.which(tool) is None:
@@ -225,7 +243,7 @@ class Settings(BaseSettings):
         if self.tts_provider == "edge" and shutil.which("ffprobe") is None:
             warnings.append("ffprobe missing: narration durations cannot be measured")
         if not self.enable_assets:
-            warnings.append("Asset discovery disabled; rendering uses programmatic visuals only.")
+            warnings.append("Asset discovery disabled; Manim will render scenes from validated primitives.")
         return warnings
 
     def redacted(self) -> dict:

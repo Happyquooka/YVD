@@ -19,9 +19,16 @@ class OpenAICompatibleLLM(BaseLLM):
     api_url = ""
 
     def __init__(self, settings: Settings, *, api_key: str, model: str) -> None:
+        api_key = (api_key or "").strip()
         if not api_key:
             raise ConfigurationError(
                 f"{self.provider.upper()}_API_KEY is not configured. Add it to .env or repository secrets.",
+                stage="llm",
+            )
+        if any(not 33 <= ord(char) <= 126 for char in api_key):
+            raise ConfigurationError(
+                f"{self.provider.upper()}_API_KEY contains invalid whitespace or non-ASCII characters. "
+                "Re-save the GitHub Secret as a single line without surrounding quotes.",
                 stage="llm",
             )
         super().__init__(max_attempts=settings.llm_max_attempts)

@@ -8,7 +8,6 @@ import pytest
 from PIL import Image
 
 from app.render.ffmpeg.probe import probe_video
-from app.render.frames import render_scene
 from app.render.templates.spec import SceneRenderRequest
 from app.render.templates.theme import Theme
 from app.render.thumbnails.generator import generate_thumbnail
@@ -88,34 +87,3 @@ class TestManimRendering:
         assert info.has_video
         assert (info.width, info.height) == (320, 180)
 
-
-class TestSceneRendering:
-    def test_programmatic_scene_produces_mp4(self, settings, theme, tmp_path):
-        request = SceneRenderRequest(
-            scene_id="scene_01",
-            narration="Tides are driven by gravity.",
-            duration=1.4,
-            primitives=[
-                Primitive(type="title", text="How Tides Work"),
-                Primitive(type="bullets", items=["Gravity", "Coastlines", "Daily cycle"]),
-            ],
-            visual_type="typography",
-            renderer="programmatic",
-            motion="zoom_in",
-            aspect="landscape",
-            width=192,
-            height=108,
-            fps=10,
-            output_path=tmp_path / "scene.mp4",
-            asset_path=None,
-            index=1,
-            total=1,
-            theme=theme,
-        )
-        path = render_scene(request)
-        assert path.exists() and path.stat().st_size > 1000
-        info = probe_video(path)
-        assert info.has_video
-        assert (info.width, info.height) == (192, 108)
-        assert info.duration_seconds >= 1.0
-        assert abs(info.fps - 10.0) < 0.5

@@ -17,7 +17,7 @@ benign commentary fields.
 | `ScriptSection` / `ScriptOutput` | Script | 1–20 sections; bounded narration; claim IDs |
 | `StoryboardScene` / `Storyboard` | Scenes | duration 4–60; bounded text; transition literal |
 | `Primitive` | Trusted visual | type literal; path and equation safety; chart limits |
-| `VisualScenePlan` / `VisualPlan` | Visuals | renderer `programmatic`/`manim`; 1–5 primitives |
+| `VisualScenePlan` / `VisualPlan` | Visuals | renderer `manim` only; 1–5 primitives |
 | `AssetRecord` / `AssetManifest` | Assets | licence, author, dimensions, byte size |
 | `SceneAudio` / `NarrationManifest` | Audio | positive duration; provider, voice, rate, pitch |
 | `VideoArtifact` / `RenderManifest` | Video outputs | kind, dimensions, fps, duration, size, paths |

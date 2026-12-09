@@ -89,9 +89,8 @@ You are in `mock` mode. This is intentional for tests. Reports label it.
 This is expected isolation. Check `render_manifest.json` and `qa.json`. The run
 status is `partial`. Repair only re-renders the failed format.
 
-### Manim scene falls back to programmatic
-Manim is optional. If the binary or import is missing, the renderer uses the
-programmatic engine. Check:
+### Manim scene fails
+Manim is mandatory. If the binary or import is missing, the job stops instead of switching renderers. Install the required system libraries and Python dependency. Check:
 
 ```bash
 manim --version

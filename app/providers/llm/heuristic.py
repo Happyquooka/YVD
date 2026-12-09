@@ -399,7 +399,7 @@ class HeuristicLLM(BaseLLM):
                 ]
             elif visual_type == "animation" and numbers:
                 primitives = [{"type": "stat", "text": numbers[0], "emphasis": title[:40]}]
-            renderer = "manim" if visual_type in {"diagram", "animation"} else "programmatic"
+            renderer = "manim"
             planned.append(
                 {
                     "scene_id": scene.get("scene_id", f"scene_{index + 1:02d}"),

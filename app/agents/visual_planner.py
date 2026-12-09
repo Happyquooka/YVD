@@ -35,7 +35,7 @@ def _fallback_plan(scene_id: str, on_screen: list[str], narration: str, visual_t
     return VisualScenePlan(
         scene_id=scene_id,
         visual_type=visual_type if visual_type in {"animation","diagram","chart","illustration","footage","typography"} else "typography",
-        renderer="programmatic",
+        renderer="manim",
         primitives=primitives[:5],
         motion="zoom_in",
         notes="Fallback plan generated because the visual planner omitted this scene.",

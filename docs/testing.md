@@ -32,7 +32,7 @@ python -m pytest -q                  # everything
 
 ### Integration (`tests/integration`)
 - thumbnail generation in landscape and portrait
-- programmatic scene rendering through FFmpeg and probe
+- Manim scene rendering through Manim and FFmpeg conformance
 - QA detects missing/tiny files and wrong resolution
 - workflow YAML parses and has the exact inputs, permissions, concurrency,
   timeout, and environment-variable safety
@@ -74,7 +74,7 @@ Defined in `pyproject.toml`:
 
 - `integration` — provider or FFmpeg work
 - `e2e` — full pipeline (slow)
-- `manim` — requires the optional Manim installation
+- `manim` — requires the mandatory Manim installation
 
 Run only fast tests:
 
