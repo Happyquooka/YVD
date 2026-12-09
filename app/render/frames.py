@@ -661,7 +661,8 @@ def render_scene(request: SceneRenderRequest) -> Path:
         for index in range(frame_count):
             frame = painter.draw(index, frame_count)
             process.stdin.write(frame.tobytes())
-        process.stdin.close()
+        # Let communicate() flush and close stdin itself. Closing stdin before
+        # communicate() raises "ValueError: flush of closed file" on Python 3.12.
         _, stderr = process.communicate(timeout=max(180, int(request.duration * 30 + 120)))
     except (BrokenPipeError, subprocess.TimeoutExpired) as exc:
         process.kill()
