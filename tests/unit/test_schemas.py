@@ -101,7 +101,7 @@ class TestRenderManifest:
         manifest = RenderManifest(
             job_id="job-1",
             quality_preset="draft",
-            engine="programmatic",
+            engine="manim",
             long_form=artifact,
             failed_formats=["shorts"],
         )

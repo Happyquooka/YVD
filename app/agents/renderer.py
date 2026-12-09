@@ -1,6 +1,6 @@
 """Animation and Rendering Agent.
 
-Orchestrates trusted scene renderers (Manim + programmatic), audio muxing,
+Orchestrates Manim-only scene rendering, audio muxing,
 subtitles, music, thumbnails, and metadata for long-form and Shorts outputs.
 """
 
@@ -23,8 +23,7 @@ from app.render.ffmpeg.composer import (
     mux_scene,
 )
 from app.render.ffmpeg.probe import extract_frame, probe_video
-from app.render.frames import render_scene
-from app.render.manim.renderer import ManimRenderer, manim_available
+from app.render.manim.renderer import ManimRenderer
 from app.render.subtitles.generator import (
     SceneTiming,
     captions_for_timeline,
@@ -118,7 +117,7 @@ class RendererAgent(BaseAgent):
         manifest = existing or RenderManifest(
             job_id=state["job_id"],
             quality_preset=job_input.quality_preset,
-            engine="manim+programmatic" if manim_available() else "programmatic",
+            engine="manim",
         )
         manifest.quality_preset = job_input.quality_preset
         warnings: list[str] = []
@@ -641,23 +640,10 @@ class RendererAgent(BaseAgent):
     ) -> Path:
         raw = clips_dir / f"_{request.scene_id}_raw.mp4"
         request.output_path = raw
-        renderer_used = "programmatic"
-        if (
-            self.settings.enable_manim
-            and not self.settings.test_mode
-            and request.renderer == "manim"
-            and manim_available()
-        ):
-            manim = ManimRenderer(self.settings, quality=str(preset["manim_quality"]))
-            rendered = manim.render(request)
-            if rendered is not None:
-                renderer_used = "manim"
-            else:
-                warnings.append(
-                    f"Manim failed for {request.scene_id}; used the programmatic renderer instead."
-                )
-        if renderer_used == "programmatic":
-            render_scene(request)
+        if not self.settings.enable_manim:
+            raise RenderError("Manim-only rendering is enforced; set ENABLE_MANIM=true", stage="render")
+        manim = ManimRenderer(self.settings, quality=str(preset["manim_quality"]))
+        manim.render(request)
         clip = clips_dir / f"{request.scene_id}.mp4"
         mux_scene(
             raw,
@@ -675,7 +661,10 @@ class RendererAgent(BaseAgent):
         warnings: list[str],
         preset: dict,
     ) -> Path:
-        render_scene(request)
+        if not self.settings.enable_manim:
+            raise RenderError("Manim-only rendering is enforced; set ENABLE_MANIM=true", stage="render")
+        request.renderer = "manim"
+        ManimRenderer(self.settings, quality=str(preset["manim_quality"])).render(request)
         mux_bookend(
             request.output_path,
             clip_path,

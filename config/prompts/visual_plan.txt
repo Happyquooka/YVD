@@ -14,7 +14,7 @@ Do not use an `image` primitive. Asset discovery injects images separately.
 
 Rules:
 - Return exactly one plan per scene, preserving every `scene_id`.
-- Use `manim` only for equations, mechanisms, or technical animation; otherwise use `programmatic`.
+- Always set renderer to `manim`. Every scene is rendered by Manim; no alternate renderer is available.
 - Use charts only when the scene narration contains actual numbers. Never fabricate data.
 - Every scene needs a title primitive and at least one content primitive where useful.
 - Vary layout and motion across scenes. Do not use the same visual type more than twice in a row.

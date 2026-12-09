@@ -66,14 +66,14 @@ artifact persistence, and usage accounting.
 ### Visual Planning
 - Emits only allowlisted primitives: `title`, `bullets`, `stat`, `equation`,
   `bar_chart`, `line_chart`, `quote`, `image`, `text`.
-- Chooses `programmatic` or `manim`; the renderer falls back if Manim fails.
+- Sends every scene and bookend through Manim; rendering errors fail the stage.
 - Rejects absolute paths, traversal, backslashes, and code-like equation tokens.
 
 ### Asset Discovery
 - Wikimedia Commons only; host allowlist, MIME allowlist, size and dimension
   checks.
 - Records author, licence, licence URL, and attribution.
-- Always optional: failure degrades to programmatic visuals.
+- Manim is mandatory; no programmatic visual fallback exists.
 
 ### Narration
 - Edge TTS by default, mock WAV in tests.

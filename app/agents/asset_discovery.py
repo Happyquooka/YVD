@@ -55,7 +55,7 @@ class AssetDiscoveryAgent(BaseAgent):
             manifest = AssetManifest(
                 job_id=state["job_id"], provider=self.provider.name, assets=[]
             )
-            warnings.append("No asset queries requested; using programmatic visuals only.")
+            warnings.append("No asset queries requested; Manim will render the scene from its validated primitives.")
         else:
             try:
                 manifest = await self.provider.discover(
@@ -65,7 +65,7 @@ class AssetDiscoveryAgent(BaseAgent):
                 logger.warning("Asset provider failed: %s", exc)
                 warnings.append(
                     f"Asset provider '{self.provider.name}' failed ({type(exc).__name__}); "
-                    "rendering continues with programmatic visuals."
+                    "Manim will render the scene from its validated primitives."
                 )
                 manifest = AssetManifest(
                     job_id=state["job_id"],
@@ -77,7 +77,7 @@ class AssetDiscoveryAgent(BaseAgent):
                 if manifest.missing_queries:
                     warnings.append(
                         f"No suitable licensed asset found for {len(manifest.missing_queries)} "
-                        "query/queries; those scenes use programmatic visuals."
+                        "query/queries; Manim will render those scenes from their validated primitives."
                     )
         if manifest.assets:
             licenses = {asset.license for asset in manifest.assets}

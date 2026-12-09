@@ -84,7 +84,7 @@ The default path costs nothing:
 - OpenRouter/Groq: model and provider-specific quotas apply
 - Edge TTS: free
 - FFmpeg/Pillow: local
-- Manim: local, optional
+- Manim: required locally and in GitHub Actions
 
 There is no paid fallback. A paid provider can only be added deliberately by a
 maintainer.

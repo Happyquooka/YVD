@@ -68,7 +68,7 @@ env:
   SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
   TTS_PROVIDER: ${{ vars.TTS_PROVIDER || 'edge' }}
   ENABLE_ASSETS: ${{ vars.ENABLE_ASSETS || 'true' }}
-  ENABLE_MANIM: ${{ vars.ENABLE_MANIM || 'true' }}
+  ENABLE_MANIM: "true"
   LOG_JSON: "true"
   CHECKPOINT_BACKEND: memory
 
@@ -91,13 +91,15 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg build-essential pkg-config libcairo2-dev libpango1.0-dev
           ffmpeg -version | head -n 1
+          pkg-config --modversion cairo pangocairo
 
       - name: Install project
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
+          manim --version
 
       - name: Resolve job id
         id: job

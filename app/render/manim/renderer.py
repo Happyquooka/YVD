@@ -1,4 +1,4 @@
-"""Optional Manim renderer with strict validation and programmatic fallback."""
+"""Required Manim renderer. Rendering failures are fatal; no alternate renderer is used."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from pathlib import Path
 from app.config import Settings
 from app.render.templates.spec import SceneRenderRequest
 from app.render.ffmpeg.probe import probe_video
+from app.utils.retry import RenderError
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +35,9 @@ class ManimRenderer:
         self.quality = quality if quality in _QUALITY_FLAGS else "medium_quality"
         self.scene_file = Path(__file__).with_name("generic_scene.py")
 
-    def render(self, request: SceneRenderRequest) -> Path | None:
+    def render(self, request: SceneRenderRequest) -> Path:
         if not manim_available():
-            return None
+            raise RenderError("Manim is required but the Manim executable/package is unavailable", stage="render")
         work = request.output_path.parent / f".manim_{request.scene_id}"
         work.mkdir(parents=True, exist_ok=True)
         spec_path = work / "spec.json"
@@ -79,26 +80,23 @@ class ManimRenderer:
                 cwd=str(Path.cwd()),
                 check=False,
             )
-        except subprocess.TimeoutExpired:
-            logger.warning("Manim timed out for scene %s", request.scene_id)
-            return None
+        except subprocess.TimeoutExpired as exc:
+            raise RenderError(
+                f"Manim timed out rendering {request.scene_id} after {self.settings.manim_timeout_seconds}s",
+                stage="render",
+            ) from exc
         if result.returncode != 0:
-            logger.warning(
-                "Manim failed for scene %s: %s",
-                request.scene_id,
-                (result.stderr or result.stdout)[-800:],
-            )
-            return None
+            detail = (result.stderr or result.stdout or "No Manim diagnostic output")[-1600:]
+            raise RenderError(f"Manim failed for {request.scene_id}: {detail}", stage="render")
         candidates = sorted(
             media_dir.rglob(f"{request.scene_id}.mp4"), key=lambda path: path.stat().st_mtime
         )
         if not candidates:
-            logger.warning("Manim produced no MP4 for scene %s", request.scene_id)
-            return None
+            raise RenderError(f"Manim completed but produced no MP4 for {request.scene_id}", stage="render")
         source = candidates[-1]
         conformed = work / f"{request.scene_id}_conformed.mp4"
         if not self._conform(source, conformed, request):
-            return None
+            raise RenderError(f"Could not conform Manim output for {request.scene_id}", stage="render")
         shutil.copy2(conformed, request.output_path)
         return request.output_path
 

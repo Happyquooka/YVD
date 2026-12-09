@@ -23,7 +23,7 @@ OutputFormat = Literal["long_form", "shorts", "both"]
 QualityPreset = Literal["draft", "standard", "ultra"]
 ClaimStatus = Literal["supported", "unsupported", "uncertain"]
 VisualType = Literal["animation", "diagram", "chart", "illustration", "footage", "typography"]
-RendererKind = Literal["programmatic", "manim"]
+RendererKind = Literal["manim"]
 PrimitiveType = Literal[
     "title", "bullets", "stat", "equation", "bar_chart", "line_chart", "quote", "image", "text"
 ]
@@ -290,7 +290,7 @@ class Primitive(StrictModel):
 class VisualScenePlan(StrictModel):
     scene_id: str
     visual_type: VisualType
-    renderer: RendererKind = "programmatic"
+    renderer: RendererKind = "manim"
     primitives: list[Primitive] = Field(min_length=1, max_length=5)
     motion: Motion = "zoom_in"
     asset_query: str = Field(default="", max_length=200)
@@ -551,7 +551,7 @@ class StoryboardDraft(TolerantModel):
 class VisualPlanItem(StrictModel):
     scene_id: str
     visual_type: VisualType
-    renderer: RendererKind = "programmatic"
+    renderer: RendererKind = "manim"
     primitives: list[Primitive] = Field(min_length=1, max_length=5)
     motion: Motion = "zoom_in"
     asset_query: str = Field(default="", max_length=200)

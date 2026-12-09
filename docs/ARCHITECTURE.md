@@ -5,7 +5,7 @@
 1. Turn one topic into a reviewed, narrated video package with no paid API.
 2. Keep every stage observable, bounded, and independently recoverable.
 3. Never execute model-generated code.
-4. Degrade gracefully: missing key, missing search, missing Manim, or a failed
+4. Degrade gracefully: missing key, missing search, or a failed
    format must not destroy successful work.
 
 ## Component map
@@ -20,7 +20,7 @@ CLI / GitHub Actions
   LangGraph StateGraph (15 stages, MemorySaver or SqliteSaver)
         │
         ├── Agents (10) ──► providers (llm / search / tts / assets)
-        ├── Render layer ──► Pillow, Manim (optional), FFmpeg
+        ├── Render layer ──► Manim (required), FFmpeg post-processing
         └── Services ──► artifacts, jobs, GitHub API
 ```
 
@@ -31,7 +31,7 @@ CLI / GitHub Actions
 | `app/graph` | stage ordering, routing, retries, timing | contain media code |
 | `app/agents` | one business capability per agent | execute generated code |
 | `app/providers` | external capabilities behind interfaces | leak provider types into agents |
-| `app/render` | deterministic drawing, encoding, captions | call an LLM |
+| `app/render` | Manim scene rendering, encoding, captions | call an LLM or switch renderers |
 | `app/services` | filesystem lifecycle, checksums, API | know about prompts |
 | `app/utils` | cross-cutting helpers | import agents |
 
@@ -73,7 +73,7 @@ reducer so parallel or retried nodes append rather than overwrite.
 - Search is optional; absence produces a conceptual, clearly labelled script.
 - Edge TTS is free but network-bound. `TTS_PROVIDER=mock` makes runs fully
   offline.
-- Manim is optional; the programmatic renderer is the reliable default.
+- Manim is the only scene renderer; FFmpeg is used only for muxing, concatenation, and encoding.
 - The offline path never falls back to a paid provider.
 
 ## Extensibility

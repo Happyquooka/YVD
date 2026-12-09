@@ -1,7 +1,7 @@
 """Asset discovery interface.
 
-Assets are optional. The renderer always has a programmatic fallback, so a
-provider outage degrades visual variety instead of breaking the job.
+Assets are optional. A provider outage removes external imagery, while the
+Manim renderer still creates visuals from the validated scene primitives.
 """
 
 from __future__ import annotations

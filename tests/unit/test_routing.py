@@ -27,7 +27,7 @@ def _manifest(**overrides) -> dict:
     data = {
         "job_id": "job-1",
         "quality_preset": "draft",
-        "engine": "programmatic",
+        "engine": "manim",
         "long_form": _artifact(),
         "shorts": [],
     }

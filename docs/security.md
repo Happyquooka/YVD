@@ -49,7 +49,7 @@ uses a language model to produce structured data. The main risks are:
 - Configuration-driven size limit (`MAX_DOWNLOAD_MB`).
 - Dimension and decode checks.
 - Licence, author, and attribution recorded in the manifest.
-- Failure is non-fatal; the renderer falls back to programmatic visuals.
+- Rendering failure is fatal; the pipeline never switches to another renderer.
 
 ### Secrets
 - Environment variables only; `.env` is git-ignored.

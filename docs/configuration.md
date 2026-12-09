@@ -72,7 +72,7 @@ labelled as a test tone in reports.
 | `BURN_SUBTITLES` | `true` | Burn-in when supported |
 | `BACKGROUND_MUSIC_PATH` | empty | Optional licensed music |
 | `MUSIC_VOLUME` | `0.12` | 0.0–1.0 |
-| `ENABLE_MANIM` | `true` | Optional Manim renderer |
+| `ENABLE_MANIM` | `true` | Required; false fails runtime validation |
 | `ENABLE_ASSETS` | `true` | Wikimedia asset discovery |
 | `MAX_DOWNLOAD_MB` | `15` | Per-asset limit |
 | `REQUEST_TIMEOUT_SECONDS` | `30` | HTTP timeout |

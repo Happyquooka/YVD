@@ -73,3 +73,17 @@ async def test_groq_uses_groq_endpoint_and_compatible_token_fields(monkeypatch):
     assert "max_tokens" not in request["json"]
     assert content == '{"ok": true}'
     assert usage["output_tokens"] == 8
+
+
+def test_api_key_is_trimmed_before_building_authorization_header(monkeypatch):
+    monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+    llm = OpenRouterLLM(Settings(openrouter_api_key="  test-key\n"))
+    assert llm.api_key == "test-key"
+
+
+@pytest.mark.parametrize("bad_key", ["test\nkey", "test key", "clé"])
+def test_api_key_with_invalid_header_characters_is_rejected(bad_key):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Settings(openrouter_api_key=bad_key)
