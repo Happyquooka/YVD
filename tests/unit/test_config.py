@@ -17,7 +17,11 @@ class TestProviderResolution:
         assert settings.effective_llm_provider == "openrouter"
 
     def test_auto_uses_groq_when_openrouter_key_missing(self):
-        settings = Settings(llm_provider="auto", groq_api_key="abc123")
+        settings = Settings(
+            llm_provider="auto",
+            openrouter_api_key="",  # Isolate this test from .env / CI secrets.
+            groq_api_key="abc123",
+        )
         assert settings.effective_llm_provider == "groq"
 
     def test_explicit_heuristic_never_uses_key(self):
