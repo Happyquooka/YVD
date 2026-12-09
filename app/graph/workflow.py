@@ -1,47 +1,86 @@
+"""Build the 15-stage LangGraph workflow.
+
+Stage order:
+initialize_job -> validate_input -> research -> verify_facts -> write_script
+-> create_storyboard -> plan_visuals -> discover_assets -> generate_narration
+-> render_long_form -> render_shorts -> quality_check -> repair_or_retry
+-> package_outputs -> finalize_job
+"""
+
+from __future__ import annotations
+
 import logging
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+
+from app.config import Settings
+from app.graph import routing
+from app.graph.checkpointing import build_checkpointer
+from app.graph.nodes import PipelineNodes
 from app.state import StudioState
-from app.agents.research import research_node
-from app.agents.fact_checker import fact_checker_node
-from app.agents.script_writer import script_writer_node
-from app.agents.storyboard import storyboard_node
-from app.agents.visual_planner import visual_planner_node
-from app.agents.asset_discovery import asset_discovery_node
-from app.agents.narration import narration_node
-from app.agents.renderer import renderer_node
-from app.agents.quality_assurance import quality_assurance_node
-from app.agents.packaging import packaging_node
 
-logger = logging.getLogger("ai_youtube_studio.graph.workflow")
+logger = logging.getLogger(__name__)
 
-def initialize_job_node(state: StudioState) -> StudioState:
-    logger.info(f"[{state.job_id}] Initializing job workflow.")
-    state.status = "INITIALIZED"
-    state.current_stage = "initialize_job"
-    return state
+STAGES = (
+    "initialize_job",
+    "validate_input",
+    "research",
+    "verify_facts",
+    "write_script",
+    "create_storyboard",
+    "plan_visuals",
+    "discover_assets",
+    "generate_narration",
+    "render_long_form",
+    "render_shorts",
+    "quality_check",
+    "repair_or_retry",
+    "package_outputs",
+    "finalize_job",
+)
 
-def validate_input_node(state: StudioState) -> StudioState:
-    logger.info(f"[{state.job_id}] Validating input configuration.")
-    state.status = "VALIDATING"
-    state.current_stage = "validate_input"
-    return state
 
-def repair_or_retry_node(state: StudioState) -> StudioState:
-    logger.info(f"[{state.job_id}] Evaluating repair or retry policies.")
-    state.status = "REPAIRING"
-    state.current_stage = "repair_or_retry"
-    return state
+def build_workflow(settings: Settings, nodes: PipelineNodes) -> Any:
+    builder = StateGraph(StudioState)
 
-def finalize_job_node(state: StudioState) -> StudioState:
-    logger.info(f"[{state.job_id}] Finalizing video generation job.")
-    state.status = "COMPLETED"
-    state.current_stage = "finalize_job"
-    return state
+    handlers = {
+        "initialize_job": nodes.initialize_job,
+        "validate_input": nodes.validate_input,
+        "research": nodes.research_stage,
+        "verify_facts": nodes.verify_facts,
+        "write_script": nodes.write_script,
+        "create_storyboard": nodes.create_storyboard,
+        "plan_visuals": nodes.plan_visuals,
+        "discover_assets": nodes.discover_assets,
+        "generate_narration": nodes.generate_narration,
+        "render_long_form": nodes.render_long_form,
+        "render_shorts": nodes.render_shorts,
+        "quality_check": nodes.quality_check,
+        "repair_or_retry": nodes.repair_or_retry,
+        "package_outputs": nodes.package_outputs,
+        "finalize_job": nodes.finalize_job,
+    }
+    for stage in STAGES:
+        builder.add_node(stage, nodes.stage(stage, handlers[stage]))
 
-def route_after_qa(state: StudioState) -> str:
-    qa = state.qa_results or {}
-    if not qa.get("checks_passed", True):
-        retries = state.retry_counts.get("repair", 0)
-        if retries < 2:
-            state.retry_counts["repair"] = retries + 1
-            return "repair_or_retry"
-    return "package_outputs"
+    builder.add_edge(START, "initialize_job")
+    builder.add_edge("initialize_job", "validate_input")
+    builder.add_conditional_edges("validate_input", routing.route_after_validate)
+    builder.add_conditional_edges("research", routing.next_or_finalize("verify_facts"))
+    builder.add_conditional_edges("verify_facts", routing.next_or_finalize("write_script"))
+    builder.add_conditional_edges("write_script", routing.next_or_finalize("create_storyboard"))
+    builder.add_conditional_edges("create_storyboard", routing.next_or_finalize("plan_visuals"))
+    builder.add_conditional_edges("plan_visuals", routing.next_or_finalize("discover_assets"))
+    builder.add_conditional_edges("discover_assets", routing.next_or_finalize("generate_narration"))
+    builder.add_conditional_edges("generate_narration", routing.route_after_narration)
+    builder.add_conditional_edges("render_long_form", routing.route_after_long_form)
+    builder.add_conditional_edges("render_shorts", routing.route_after_shorts)
+    builder.add_conditional_edges("quality_check", routing.route_after_quality)
+    builder.add_conditional_edges("repair_or_retry", routing.route_after_repair)
+    builder.add_edge("package_outputs", "finalize_job")
+    builder.add_edge("finalize_job", END)
+
+    graph = builder.compile(checkpointer=build_checkpointer(settings))
+    logger.info("Compiled workflow with %s stages", len(STAGES))
+    return graph

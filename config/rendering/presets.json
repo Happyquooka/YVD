@@ -1,0 +1,41 @@
+{
+  "draft": {
+    "long_width": 1280,
+    "long_height": 720,
+    "shorts_width": 720,
+    "shorts_height": 1280,
+    "fps": 24,
+    "x264_preset": "veryfast",
+    "x264_crf": 28,
+    "audio_bitrate": "128k",
+    "manim_quality": "low_quality",
+    "normalize_audio": false,
+    "burn_subtitles": false
+  },
+  "standard": {
+    "long_width": 1920,
+    "long_height": 1080,
+    "shorts_width": 1080,
+    "shorts_height": 1920,
+    "fps": 30,
+    "x264_preset": "medium",
+    "x264_crf": 20,
+    "audio_bitrate": "192k",
+    "manim_quality": "medium_quality",
+    "normalize_audio": true,
+    "burn_subtitles": true
+  },
+  "ultra": {
+    "long_width": 1920,
+    "long_height": 1080,
+    "shorts_width": 1080,
+    "shorts_height": 1920,
+    "fps": 30,
+    "x264_preset": "slow",
+    "x264_crf": 16,
+    "audio_bitrate": "256k",
+    "manim_quality": "high_quality",
+    "normalize_audio": true,
+    "burn_subtitles": true
+  }
+}

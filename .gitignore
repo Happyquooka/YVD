@@ -1,50 +1,37 @@
-# AI YouTube Video Studio (.gitignore)
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# Virtual Environments
-.env
+.venv/
 venv/
-ENV/
-env/
-
-# IDE & Editor
-.vscode/
-.idea/
-*.swp
-*.swo
-.DS_Store
-
-# Studio Runtime Outputs & Workspaces
-output/
-workspace/
-logs/
-*.log
-
-# Coverage reports
-htmlcov/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
-.cache
+htmlcov/
+
+# Runtime data
+workspace/*
+!workspace/.gitkeep
+output/*
+!output/.gitkeep
+*.log
+*.mp4
+*.mp3
+*.wav
+*.m4a
+*.zip
+!docs/**/*.zip
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

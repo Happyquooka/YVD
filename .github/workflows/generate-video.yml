@@ -1,182 +1,209 @@
-
-name: Generate YouTube Video Studio Production
+name: Generate video
 
 on:
   workflow_dispatch:
     inputs:
       topic:
-        description: "Video Topic / Subject"
+        description: "Video topic (3-200 characters)"
         required: true
-        default: "The Architecture of Agentic AI Systems"
         type: string
-
       duration_minutes:
-        description: "Target Duration in Minutes"
+        description: "Target long-form duration in minutes"
         required: true
         default: "5"
         type: choice
-        options:
-          - "2"
-          - "3"
-          - "5"
-          - "8"
-          - "10"
-          - "12"
-
+        options: ["2", "3", "5", "8", "10", "12"]
       content_style:
-        description: "Content Style"
+        description: "Narrative style"
         required: true
         default: "educational"
         type: choice
-        options:
-          - educational
-          - documentary
-          - cinematic
-          - technical
-          - explainer
-
+        options: ["educational", "documentary", "cinematic", "technical", "explainer"]
       output_format:
-        description: "Output Format"
+        description: "What to produce"
         required: true
         default: "both"
         type: choice
-        options:
-          - long_form
-          - shorts
-          - both
-
+        options: ["long_form", "shorts", "both"]
       language:
-        description: "Language"
+        description: "Language code (e.g. en, es, de)"
         required: true
         default: "en"
         type: string
-
       narration_voice:
-        description: "Narration Voice (Edge TTS)"
+        description: "Edge TTS voice id"
         required: true
         default: "en-US-AriaNeural"
         type: string
-
       quality_preset:
-        description: "Quality Preset"
+        description: "Rendering quality preset"
         required: true
-        default: "ultra"
+        default: "standard"
         type: choice
-        options:
-          - draft
-          - standard
-          - ultra
-
+        options: ["draft", "standard", "ultra"]
       job_id:
-        description: "Custom Job ID (Optional)"
+        description: "Optional job id (letters, numbers, dash, underscore)"
         required: false
         default: ""
         type: string
 
-  push:
-    branches:
-      - Chatgpt
+permissions:
+  contents: read
+
+concurrency:
+  group: generate-video-${{ github.event.inputs.job_id || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  APP_ENV: github
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+  LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'auto' }}
+  ALLOW_OFFLINE_LLM: "true"
+  SEARCH_PROVIDER: ${{ vars.SEARCH_PROVIDER || 'wikipedia' }}
+  SEARCH_API_KEY: ${{ secrets.SEARCH_API_KEY }}
+  TTS_PROVIDER: ${{ vars.TTS_PROVIDER || 'edge' }}
+  ENABLE_ASSETS: ${{ vars.ENABLE_ASSETS || 'true' }}
+  ENABLE_MANIM: ${{ vars.ENABLE_MANIM || 'true' }}
+  LOG_JSON: "true"
+  CHECKPOINT_BACKEND: memory
 
 jobs:
-  build-video:
+  generate:
+    name: Generate " ${{ github.event.inputs.topic }} "
     runs-on: ubuntu-latest
-    timeout-minutes: 180
-
-    concurrency:
-      group: video-studio-${{ github.workflow }}-${{ github.ref }}-${{ inputs.job_id || github.run_id }}
-      cancel-in-progress: false
-
+    timeout-minutes: 90
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      # Python setup and pip dependency caching
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # Cache downloaded Ubuntu packages where available
-      - name: Cache APT Packages
-        uses: actions/cache@v4
-        with:
-          path: /var/cache/apt/archives
-          key: ubuntu-apt-video-v1
-          restore-keys: |
-            ubuntu-apt-video-
-
-      # Install system dependencies
-      - name: Install System Dependencies
+      - name: Install system dependencies
         run: |
-          sudo rm -f /etc/apt/apt.conf.d/docker-clean
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ffmpeg \
-            libpango1.0-dev \
-            pkg-config \
-            libcairo2-dev \
-            graphviz
-          sudo chmod -R a+rX /var/cache/apt/archives
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
 
-      # Install Python dependencies
-      - name: Install Python Dependencies
+      - name: Install project
         run: |
           python -m pip install --upgrade pip
-          python -m pip install .
+          python -m pip install -e ".[dev]"
 
-      # Validate environment
-      - name: Validate Environment
-        run: |
-          python scripts/validate_environment.py
-
-      # Execute video generation
-      - name: Execute Video Studio Pipeline
+      - name: Resolve job id
+        id: job
+        shell: bash
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-          VIDEO_TOPIC: ${{ inputs.topic || 'The Architecture of Agentic AI Systems' }}
-          VIDEO_DURATION: ${{ inputs.duration_minutes || '5' }}
-          VIDEO_STYLE: ${{ inputs.content_style || 'educational' }}
-          VIDEO_FORMAT: ${{ inputs.output_format || 'both' }}
-          VIDEO_LANGUAGE: ${{ inputs.language || 'en' }}
-          VIDEO_VOICE: ${{ inputs.narration_voice || 'en-US-AriaNeural' }}
-          VIDEO_QUALITY: ${{ inputs.quality_preset || 'ultra' }}
-          VIDEO_JOB_ID: ${{ inputs.job_id || '' }}
-
+          INPUT_JOB_ID: ${{ github.event.inputs.job_id }}
+          TOPIC: ${{ github.event.inputs.topic }}
         run: |
-          JOB_ID="$VIDEO_JOB_ID"
+          set -euo pipefail
+          if [ -n "${INPUT_JOB_ID}" ]; then
+            JOB_ID="${INPUT_JOB_ID}"
+          else
+            SLUG=$(printf '%s' "${TOPIC}" \
+              | tr '[:upper:]' '[:lower:]' \
+              | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' \
+              | cut -c1-32)
+            JOB_ID="$(date -u +%Y%m%d-%H%M%S)-${SLUG:-video}-${GITHUB_RUN_ID}"
+          fi
+          if ! printf '%s' "${JOB_ID}" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$'; then
+            echo "::error::Resolved job id is invalid: ${JOB_ID}"
+            exit 1
+          fi
+          echo "id=${JOB_ID}" >> "${GITHUB_OUTPUT}"
+          echo "JOB_ID=${JOB_ID}" >> "${GITHUB_ENV}"
+          echo "Resolved job id: ${JOB_ID}"
 
-          if [ -z "$JOB_ID" ]; then
-            JOB_ID="gh_job_${GITHUB_RUN_ID}"
+      - name: Validate environment
+        run: python scripts/validate_environment.py
+
+      - name: Generate video
+        id: generate
+        shell: bash
+        env:
+          INPUT_TOPIC: ${{ github.event.inputs.topic }}
+          INPUT_DURATION: ${{ github.event.inputs.duration_minutes }}
+          INPUT_STYLE: ${{ github.event.inputs.content_style }}
+          INPUT_FORMAT: ${{ github.event.inputs.output_format }}
+          INPUT_LANGUAGE: ${{ github.event.inputs.language }}
+          INPUT_VOICE: ${{ github.event.inputs.narration_voice }}
+          INPUT_QUALITY: ${{ github.event.inputs.quality_preset }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          set +e
+          python -m app.main \
+            --topic "${INPUT_TOPIC}" \
+            --duration "${INPUT_DURATION}" \
+            --style "${INPUT_STYLE}" \
+            --format "${INPUT_FORMAT}" \
+            --language "${INPUT_LANGUAGE}" \
+            --voice "${INPUT_VOICE}" \
+            --quality "${INPUT_QUALITY}" \
+            --job-id "${JOB_ID}" \
+            --json | tee "artifacts/result-${JOB_ID}.json"
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=${STATUS}" >> "${GITHUB_OUTPUT}"
+          # Exit code 2 means "partial" (some format failed but artifacts exist).
+          if [ "${STATUS}" -ne 0 ] && [ "${STATUS}" -ne 2 ]; then
+            echo "::error::Pipeline failed with exit code ${STATUS}"
+            exit "${STATUS}"
           fi
 
-          echo "Starting YouTube Video Studio"
-          echo "Topic: $VIDEO_TOPIC"
-          echo "Duration: $VIDEO_DURATION minutes"
-          echo "Style: $VIDEO_STYLE"
-          echo "Format: $VIDEO_FORMAT"
-          echo "Quality: $VIDEO_QUALITY"
-          echo "Job ID: $JOB_ID"
+      - name: Collect artifacts
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          if [ -d "output/${JOB_ID}" ]; then
+            cp -a "output/${JOB_ID}" "artifacts/package" || true
+          fi
+          if [ -f "output/${JOB_ID}.zip" ]; then
+            cp -a "output/${JOB_ID}.zip" "artifacts/" || true
+          fi
+          for report in execution_report.json package_manifest.json; do
+            if [ -f "output/${JOB_ID}/${report}" ]; then
+              cp -a "output/${JOB_ID}/${report}" "artifacts/${report}" || true
+            fi
+          done
+          if [ -f "workspace/${JOB_ID}/production/execution_report.json" ]; then
+            cp -a "workspace/${JOB_ID}/production/execution_report.json" \
+              "artifacts/execution_report.workspace.json" || true
+          fi
+          ls -la artifacts || true
 
-          python app/main.py \
-            --topic "$VIDEO_TOPIC" \
-            --duration "$VIDEO_DURATION" \
-            --style "$VIDEO_STYLE" \
-            --format "$VIDEO_FORMAT" \
-            --quality "$VIDEO_QUALITY" \
-            --voice "$VIDEO_VOICE" \
-            --job-id "$JOB_ID"
+      - name: Write job summary
+        if: always()
+        shell: bash
+        env:
+          INPUT_TOPIC: ${{ github.event.inputs.topic }}
+          INPUT_DURATION: ${{ github.event.inputs.duration_minutes }}
+          INPUT_FORMAT: ${{ github.event.inputs.output_format }}
+          INPUT_QUALITY: ${{ github.event.inputs.quality_preset }}
+          PIPELINE_EXIT: ${{ steps.generate.outputs.exit_code }}
+        run: python scripts/render_github_summary.py
 
-      # Upload generated videos and artifacts
-      - name: Upload Production Artifacts
+      - name: Upload package artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: youtube-studio-output-${{ github.run_id }}
-          path: output/
-          retention-days: 7
+          name: video-${{ env.JOB_ID }}
+          path: artifacts/
           if-no-files-found: warn
+          retention-days: 7
+
+      - name: Fail job when pipeline failed
+        if: always() && steps.generate.outputs.exit_code != '' && steps.generate.outputs.exit_code != '0' && steps.generate.outputs.exit_code != '2'
+        run: |
+          echo "::error::Pipeline reported a fatal failure."
+          exit 1

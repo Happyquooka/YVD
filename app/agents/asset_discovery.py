@@ -1,45 +1,97 @@
-import os
+"""Asset Discovery Agent: optional, licensed, cached visual assets."""
+
+from __future__ import annotations
+
 import logging
-from app.state import StudioState
-from app.schemas import AssetManifest, AssetManifestItem
-from app.providers.assets.picsum import get_asset_provider
+from typing import Any
 
-logger = logging.getLogger("ai_youtube_studio.agents.asset_discovery")
+from app.agents.base import BaseAgent
+from app.config import Settings
+from app.providers.assets.base import BaseAssetProvider
+from app.providers.llm.base import BaseLLM
+from app.schemas import AssetManifest, Storyboard, VisualPlan
+from app.utils.validation import sanitize_text
 
-def asset_discovery_node(state: StudioState) -> StudioState:
-    logger.info(f"[{state.job_id}] Asset Discovery Agent discovering and caching visual assets.")
-    state.status = "ASSETS"
-    state.current_stage = "discover_assets"
-    
-    try:
-        workspace_dir = os.path.abspath(f"workspace/{state.job_id}/assets")
-        os.makedirs(workspace_dir, exist_ok=True)
-        
-        provider = get_asset_provider()
-        manifest_items = []
-        
-        queries = ["background_texture_1", "architecture_diagram", "technology_glow"]
-        for idx, q in enumerate(queries):
-            local_filename = f"asset_{idx+1}.jpg"
-            local_path = os.path.join(workspace_dir, local_filename)
-            success = provider.download_asset(q, local_path)
-            
-            manifest_items.append(AssetManifestItem(
-                asset_id=f"asset_{idx+1}",
-                query=q,
-                local_path=local_path,
-                source_url=f"https://picsum.photos/seed/{q}/1920/1080",
-                license_type="CC0 Public Domain",
-                is_fallback=not success
-            ))
-            
-        manifest = AssetManifest(assets=manifest_items)
-        state.asset_manifest = manifest.model_dump()
-        state.execution_timing["discover_assets"] = 2.1
-        logger.info(f"[{state.job_id}] Asset discovery completed with {len(manifest_items)} assets.")
-    except Exception as e:
-        logger.error(f"[{state.job_id}] Asset discovery failed: {e}")
-        state.error_details = str(e)
-        state.retry_counts["discover_assets"] = state.retry_counts.get("discover_assets", 0) + 1
-        
-    return state
+logger = logging.getLogger(__name__)
+
+
+class AssetDiscoveryAgent(BaseAgent):
+    name = "asset_discovery"
+
+    def __init__(
+        self, settings: Settings, llm: BaseLLM, provider: BaseAssetProvider
+    ) -> None:
+        super().__init__(settings, llm)
+        self.provider = provider
+
+    async def run(self, state: dict[str, Any]) -> dict[str, Any]:
+        if not state.get("storyboard") or not state.get("visual_plan"):
+            from app.utils.retry import ValidationError
+
+            raise ValidationError("Storyboard/visual plan missing", stage="asset_discovery")
+        storyboard = Storyboard.model_validate(state["storyboard"])
+        visual_plan = VisualPlan.model_validate(state["visual_plan"])
+        warnings: list[str] = []
+        queries: list[dict[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        plan_by_id = {plan.scene_id: plan for plan in visual_plan.scenes}
+        for scene in storyboard.scenes:
+            plan = plan_by_id.get(scene.scene_id)
+            candidates = []
+            if plan and plan.asset_query:
+                candidates.append(plan.asset_query)
+            candidates.extend(scene.asset_queries)
+            if scene.visual_type_hint not in {"illustration", "footage"} and not plan:
+                continue
+            for query in candidates[:1]:
+                cleaned = sanitize_text(query, max_length=160)
+                key = (scene.scene_id, cleaned)
+                if cleaned and key not in seen:
+                    seen.add(key)
+                    queries.append({"scene_id": scene.scene_id, "query": cleaned})
+        queries = queries[:8]
+        destination = self._workspace(state) / "assets"
+        if not queries:
+            manifest = AssetManifest(
+                job_id=state["job_id"], provider=self.provider.name, assets=[]
+            )
+            warnings.append("No asset queries requested; using programmatic visuals only.")
+        else:
+            try:
+                manifest = await self.provider.discover(
+                    job_id=state["job_id"], queries=queries, destination=destination
+                )
+            except Exception as exc:  # never fail the video for an optional asset
+                logger.warning("Asset provider failed: %s", exc)
+                warnings.append(
+                    f"Asset provider '{self.provider.name}' failed ({type(exc).__name__}); "
+                    "rendering continues with programmatic visuals."
+                )
+                manifest = AssetManifest(
+                    job_id=state["job_id"],
+                    provider=self.provider.name,
+                    assets=[],
+                    missing_queries=[query["query"] for query in queries],
+                )
+            else:
+                if manifest.missing_queries:
+                    warnings.append(
+                        f"No suitable licensed asset found for {len(manifest.missing_queries)} "
+                        "query/queries; those scenes use programmatic visuals."
+                    )
+        if manifest.assets:
+            licenses = {asset.license for asset in manifest.assets}
+            warnings.append(
+                f"Downloaded {len(manifest.assets)} licensed asset(s) ({', '.join(sorted(licenses))}). "
+                "Attribution is included in video metadata."
+            )
+        self.save_artifact(state, "production", "asset_manifest.json", manifest.model_dump(mode="json"))
+        logger.info(
+            "Asset discovery complete: %s assets from %s",
+            len(manifest.assets),
+            manifest.provider,
+        )
+        return {
+            "asset_manifest": manifest.model_dump(mode="json"),
+            "warnings": warnings,
+        }
