@@ -20,16 +20,18 @@ Copy `.env.example` to `.env` and edit only what you need. Never commit `.env`.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GEMINI_API_KEY` | empty | Google AI Studio key |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model name |
-| `GEMINI_TEMPERATURE` | `0.4` | 0.0–2.0 |
-| `LLM_PROVIDER` | `auto` | `auto`, `gemini`, `heuristic` |
-| `ALLOW_OFFLINE_LLM` | `true` | If false and no key, fail instead of heuristic |
+| `OPENROUTER_API_KEY` | empty | OpenRouter API key |
+| `OPENROUTER_MODEL` | `openrouter/free` | OpenRouter model id |
+| `GROQ_API_KEY` | empty | Groq API key |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model id |
+| `LLM_TEMPERATURE` | `0.4` | 0.0–2.0 |
+| `LLM_PROVIDER` | `auto` | `auto`, `openrouter`, `groq`, `heuristic` |
+| `ALLOW_OFFLINE_LLM` | `true` | If false, do not use the offline heuristic |
 | `LLM_TIMEOUT_SECONDS` | `120` | Per-call timeout |
 | `LLM_MAX_ATTEMPTS` | `3` | JSON-validation attempts |
 
-`auto` resolves to Gemini when a key exists, otherwise the deterministic
-heuristic writer. It never silently selects a paid provider.
+`auto` prefers OpenRouter, then Groq, then the deterministic heuristic writer.
+Set `LLM_PROVIDER` explicitly to pin a provider.
 
 ## Search
 
@@ -132,5 +134,5 @@ resolved from common Linux/macOS font directories with a Pillow fallback.
 
 `Settings.validate_runtime()` checks FFmpeg/ffprobe, creates output/workspace
 directories, checks free disk, verifies theme and prompt paths, and returns
-non-fatal warnings (for example, missing Gemini key). `scripts/validate_environment.py`
+non-fatal warnings (for example, missing OpenRouter/Groq keys). `scripts/validate_environment.py`
 adds import, binary, file, and graph-build checks.

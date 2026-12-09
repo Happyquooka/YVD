@@ -9,15 +9,19 @@ from app.config import ConfigError, Settings
 
 class TestProviderResolution:
     def test_auto_without_key_uses_heuristic(self):
-        settings = Settings(llm_provider="auto", gemini_api_key="")
+        settings = Settings(llm_provider="auto", openrouter_api_key="", groq_api_key="")
         assert settings.effective_llm_provider == "heuristic"
 
-    def test_auto_with_key_uses_gemini(self):
-        settings = Settings(llm_provider="auto", gemini_api_key="abc123")
-        assert settings.effective_llm_provider == "gemini"
+    def test_auto_prefers_openrouter(self):
+        settings = Settings(llm_provider="auto", openrouter_api_key="abc123", groq_api_key="groq")
+        assert settings.effective_llm_provider == "openrouter"
+
+    def test_auto_uses_groq_when_openrouter_key_missing(self):
+        settings = Settings(llm_provider="auto", groq_api_key="abc123")
+        assert settings.effective_llm_provider == "groq"
 
     def test_explicit_heuristic_never_uses_key(self):
-        settings = Settings(llm_provider="heuristic", gemini_api_key="abc123")
+        settings = Settings(llm_provider="heuristic", openrouter_api_key="abc123")
         assert settings.effective_llm_provider == "heuristic"
 
 
@@ -44,9 +48,9 @@ class TestPresets:
 
 class TestRedaction:
     def test_secrets_are_masked(self):
-        settings = Settings(gemini_api_key="super-secret", search_api_key="tavily-secret")
+        settings = Settings(openrouter_api_key="super-secret", search_api_key="tavily-secret")
         redacted = settings.redacted()
-        assert redacted["gemini_api_key"] == "***"
+        assert redacted["openrouter_api_key"] == "***"
         assert redacted["search_api_key"] == "***"
         assert "super-secret" not in str(redacted)
 

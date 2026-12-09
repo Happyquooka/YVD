@@ -51,12 +51,7 @@ def check_imports() -> None:
             record(f"import:{name}", True, getattr(module, "__version__", "installed"))
         except Exception as exc:  # noqa: BLE001 - reported
             record(f"import:{name}", False, f"{type(exc).__name__}: {exc}")
-    for name in ("google.generativeai",):
-        try:
-            importlib.import_module(name)
-            record(f"import:{name}", True, "installed (optional Gemini support)")
-        except Exception as exc:  # noqa: BLE001
-            record(f"import:{name}", False, f"optional, missing: {type(exc).__name__}", fatal=False)
+
 
 
 def check_binaries() -> None:

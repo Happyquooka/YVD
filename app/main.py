@@ -80,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--notes", default="", help="Optional direction for the writer")
     parser.add_argument("--music", action="store_true", help="Mix configured background music")
     parser.add_argument(
-        "--llm", default=None, choices=["auto", "gemini", "heuristic"], help="Override LLM provider"
+        "--llm", default=None, choices=["auto", "openrouter", "groq", "heuristic"], help="Override LLM provider"
     )
     parser.add_argument(
         "--search", default=None, choices=["wikipedia", "tavily", "none"], help="Override search"

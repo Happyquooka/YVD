@@ -43,8 +43,8 @@ deliberately:
 python scripts/cleanup_jobs.py --purge <job_id>
 ```
 
-### `GEMINI_API_KEY is required...`
-You set `LLM_PROVIDER=gemini` with `ALLOW_OFFLINE_LLM=false`. Either add a key or
+### `OPENROUTER_API_KEY or GROQ_API_KEY is required...`
+You set `LLM_PROVIDER=openrouter` or `LLM_PROVIDER=groq` with `ALLOW_OFFLINE_LLM=false`. Either add a key or
 use `LLM_PROVIDER=auto`/`heuristic`.
 
 ## LLM
@@ -53,12 +53,12 @@ use `LLM_PROVIDER=auto`/`heuristic`.
 The model returned malformed or out-of-contract JSON. The client retries with
 feedback. If it persists:
 
-- use `gemini-2.5-flash` or another JSON-capable model
+- use `a JSON-capable OpenRouter or Groq model` or another JSON-capable model
 - lower temperature
 - inspect the workspace artifact for the exact validation error
 - fall back to `LLM_PROVIDER=heuristic` for a smoke run
 
-### Gemini quota / 429
+### OpenRouter or Groq quota / 429
 The stage retries with backoff, then fails or degrades according to policy.
 Wait for the free-tier reset or reduce run frequency. There is no paid fallback.
 

@@ -1,7 +1,7 @@
 """Deterministic offline LLM.
 
 This provider is deliberately *not* an AI model. It is a rule-based writer used
-when no Gemini key is configured and for tests. It never calls a paid service,
+when no remote LLM key is configured and for tests. It never calls a paid service,
 and every report clearly labels its output as offline/heuristic.
 """
 

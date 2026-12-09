@@ -54,7 +54,7 @@ uses a language model to produce structured data. The main risks are:
 ### Secrets
 - Environment variables only; `.env` is git-ignored.
 - Logging filter redacts keys, tokens, secrets, passwords, bearer values, and
-  Gemini/Google API key patterns.
+  OpenRouter and Groq API key patterns.
 - Execution reports use `Settings.redacted()`; secret fields become `***`.
 - GitHub token is sent in an authorization header, never in a URL or log.
 - Workflow inputs are passed via `env:` and quoted; no direct interpolation into

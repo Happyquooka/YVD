@@ -31,12 +31,13 @@ python -m pytest tests/integration/test_repository.py -q
 
 Secrets (Settings → Secrets and variables → Actions → Secrets):
 
-- `GEMINI_API_KEY` — recommended for real scripts
+- `OPENROUTER_API_KEY` — preferred LLM provider
+- `GROQ_API_KEY` — alternate LLM provider
 - `SEARCH_API_KEY` — optional Tavily free tier
 
 Variables:
 
-- `GEMINI_MODEL`, `LLM_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`,
+- `OPENROUTER_MODEL`, `GROQ_MODEL`, `LLM_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`,
   `ENABLE_ASSETS`, `ENABLE_MANIM`
 
 Secrets are exposed as environment variables. User inputs are passed via `env:`
@@ -118,7 +119,7 @@ fatal failure still uploads whatever exists before failing the job.
 ## Cost control
 
 - Default search is keyless Wikipedia.
-- Gemini is free-tier-first and never selected when no key is present.
+- OpenRouter is preferred when configured; Groq is selected when its key is available and OpenRouter is not.
 - Edge TTS is free.
 - `quality_preset=draft` reduces render time substantially.
 - `output_format=shorts` and `long_form` avoid rendering the other format.

@@ -409,7 +409,7 @@ class PackagingAgent(BaseAgent):
         ]
         snapshot = state.get("settings_snapshot") or {}
         provider = snapshot.get("llm_provider", "auto")
-        if provider == "heuristic" or (provider == "auto" and not snapshot.get("gemini_api_key")):
+        if provider == "heuristic" or (provider == "auto" and not snapshot.get("openrouter_api_key") and not snapshot.get("groq_api_key")):
             limitations.append(
                 "This job used the offline deterministic writer, not a language model."
             )

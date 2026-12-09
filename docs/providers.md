@@ -14,15 +14,20 @@ Interface: `app/providers/llm/base.py`
 - Retries with validation feedback up to `max_attempts`.
 - Returns `LLMResult(data, text, provider, model, usage)`.
 
-### Gemini (`gemini.py`)
-- Uses `google-generativeai`.
-- Configured by `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_TEMPERATURE`,
-  `LLM_TIMEOUT_SECONDS`.
-- Free-tier first. Quota and transient errors are classified and retried by the
-  caller.
-- No paid fallback.
+### OpenRouter (`openrouter`)
+- Uses the OpenAI-compatible chat-completions API via `httpx`.
+- Configured by `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, and `LLM_TEMPERATURE`.
+- Default model: `openrouter/free` (override if unavailable).
 
-### Heuristic (`heuristic.py`)
+### Groq (`groq`)
+- Uses the OpenAI-compatible chat-completions API via `httpx`.
+- Configured by `GROQ_API_KEY`, `GROQ_MODEL`, and `LLM_TEMPERATURE`.
+- Default model: `openai/gpt-oss-120b` (override if unavailable).
+
+Both adapters request JSON-object output, apply explicit request timeouts,
+and classify rate-limit, authentication, network, and provider errors.
+
+### Heuristic (`heuristic`)
 - **Not an AI model.** A deterministic rule-based writer for tests and offline
   runs.
 - Supports `research_synthesis`, `fact_check`, `script`, `storyboard`, and
@@ -32,9 +37,10 @@ Interface: `app/providers/llm/base.py`
 
 ### Selection
 `build_llm(settings)` uses `settings.effective_llm_provider`:
-`auto` → Gemini if key else heuristic; explicit `gemini` or `heuristic` is
-respected. Set `ALLOW_OFFLINE_LLM=false` to fail when no key is configured in
-GitHub/production.
+`auto` → OpenRouter when its key exists, otherwise Groq when its key exists,
+otherwise heuristic. Explicit `openrouter`, `groq`, or `heuristic` selection is
+respected. Set `ALLOW_OFFLINE_LLM=false` to fail rather than run offline when
+no provider key is configured.
 
 ## Search
 
@@ -96,14 +102,14 @@ Interface: `app/providers/assets/base.py`
 
 ## HTTP behaviour
 
-Search and asset providers use `httpx` with explicit timeouts, a descriptive
-user agent, and redirect following. GitHub API calls use bearer authentication
-and never log the token. All clients are closed by `PipelineNodes.aclose()`.
+Search, asset, and LLM providers use `httpx` with explicit timeouts. GitHub API
+calls use bearer authentication and never log the token. All clients are closed
+by `PipelineNodes.aclose()`.
 
 ## Adding a provider
 
 1. Implement the relevant base class.
 2. Classify failures using `app.utils.retry` errors.
 3. Add it to the factory and the config literal.
-4. Add unit tests with `httpx.MockTransport`; never hit the network in tests.
+4. Add unit tests with mocked HTTP responses; never hit the network in tests.
 5. Document quotas, licensing, and degradation behaviour here.

@@ -6,7 +6,7 @@ generates narration, renders a long-form video and dedicated portrait Shorts,
 runs quality checks, repairs failed formats, and packages everything into a
 downloadable ZIP.
 
-It is built with **LangGraph**, **Gemini** (optional, free tier), **Edge TTS**,
+It is built with **LangGraph**, **OpenRouter / Groq** (selectable LLM providers), **Edge TTS**,
 **Manim** (optional) and **FFmpeg**. Everything runs from a single
 `workflow_dispatch` in GitHub Actions, and no paid API is required.
 
@@ -98,7 +98,7 @@ Requirements: **Python ≥ 3.11**, **FFmpeg/ffprobe**. Manim is optional.
 git clone <your-repo> && cd opencode
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env          # edit only if you have a Gemini key
+cp .env.example .env          # edit if you have an OpenRouter or Groq key
 python scripts/validate_environment.py
 ```
 
@@ -117,10 +117,12 @@ python -m app.main \
 asset downloads, low resolution, and 12 fps. It exercises the full pipeline and
 finishes in about a minute.
 
-### Real run with Gemini + Edge TTS
+### Real run with OpenRouter or Groq + Edge TTS
 
 ```bash
-export GEMINI_API_KEY="your-free-tier-key"     # https://aistudio.google.com/app/apikey
+export OPENROUTER_API_KEY="your-openrouter-key"
+# Optional alternative / fallback:
+export GROQ_API_KEY="your-groq-key"
 python -m app.main \
   --topic "How tides work" \
   --duration 5 \
@@ -130,9 +132,7 @@ python -m app.main \
   --quality standard
 ```
 
-If `GEMINI_API_KEY` is absent, `LLM_PROVIDER=auto` transparently uses a clearly
-labelled deterministic writer. It never silently calls a paid provider. Set
-`LLM_PROVIDER=gemini` and `ALLOW_OFFLINE_LLM=false` to fail instead.
+With `LLM_PROVIDER=auto`, OpenRouter is selected when its key is present; otherwise Groq is selected, then the clearly labelled deterministic offline writer. Set `LLM_PROVIDER=openrouter` or `LLM_PROVIDER=groq` to select a provider explicitly. Set `ALLOW_OFFLINE_LLM=false` to prevent offline fallback when the selected provider key is missing.
 
 ---
 
@@ -142,10 +142,11 @@ The workflow is `.github/workflows/generate-video.yml`. Add repository secrets:
 
 | Secret | Required | Purpose |
 |--------|----------|---------|
-| `GEMINI_API_KEY` | recommended | Real script generation (free tier) |
+| `OPENROUTER_API_KEY` | recommended | OpenRouter model access |
+| `GROQ_API_KEY` | optional | Groq model access; selected automatically when the OpenRouter key is absent |
 | `SEARCH_API_KEY` | optional | Tavily free tier; Wikipedia needs no key |
 
-Optional repository variables: `GEMINI_MODEL`, `LLM_PROVIDER`,
+Optional repository variables: `OPENROUTER_MODEL`, `GROQ_MODEL`, `LLM_PROVIDER`,
 `SEARCH_PROVIDER`, `TTS_PROVIDER`, `ENABLE_ASSETS`, `ENABLE_MANIM`.
 
 ### Trigger from the UI
@@ -201,7 +202,7 @@ python -m app.main --topic TOPIC [--duration {2,3,5,8,10,12}]
   [--style {educational,documentary,cinematic,technical,explainer}]
   [--format {long_form,shorts,both}] [--language en] [--voice VOICE]
   [--quality {draft,standard,ultra}] [--job-id ID] [--notes TEXT]
-  [--music] [--llm {auto,gemini,heuristic}] [--search {wikipedia,tavily,none}]
+  [--music] [--llm {auto,openrouter,groq,heuristic}] [--search {wikipedia,tavily,none}]
   [--tts {edge,mock}] [--assets|--no-assets] [--test-mode] [--json]
 ```
 
@@ -270,8 +271,9 @@ All configuration is environment-driven; see `.env.example`. Key variables:
 
 | Variable | Default | Notes |
 |----------|---------|-------|
-| `GEMINI_API_KEY` | empty | Enables Gemini in `auto` mode |
-| `LLM_PROVIDER` | `auto` | `auto`, `gemini`, `heuristic` |
+| `OPENROUTER_API_KEY` | empty | Preferred provider in `auto` mode |
+| `GROQ_API_KEY` | empty | Used when OpenRouter key is absent in `auto` mode |
+| `LLM_PROVIDER` | `auto` | `auto`, `openrouter`, `groq`, `heuristic` |
 | `SEARCH_PROVIDER` | `wikipedia` | keyless default; `tavily`, `none` |
 | `TTS_PROVIDER` | `edge` | `edge` or `mock` |
 | `DEFAULT_VIDEO_QUALITY` | `standard` | preset file |

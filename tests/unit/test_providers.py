@@ -10,6 +10,7 @@ from app.providers.assets.factory import build_asset_provider
 from app.providers.llm.base import extract_json
 from app.providers.llm.factory import build_llm
 from app.providers.llm.heuristic import HeuristicLLM
+from app.providers.llm.openai_compatible import GroqLLM, OpenRouterLLM
 from app.providers.search.base import NullSearchProvider
 from app.providers.search.factory import build_search_provider
 from app.providers.tts.factory import build_tts_provider
@@ -100,8 +101,17 @@ class TestHeuristicLLM:
 class TestFactories:
     def test_llm_factory_auto_is_offline_without_key(self, settings):
         settings.llm_provider = "auto"
-        settings.gemini_api_key = ""
+        settings.openrouter_api_key = ""
+        settings.groq_api_key = ""
         assert isinstance(build_llm(settings), HeuristicLLM)
+
+    def test_llm_factory_selects_openrouter_and_groq(self, settings):
+        settings.llm_provider = "openrouter"
+        settings.openrouter_api_key = "test"
+        assert isinstance(build_llm(settings), OpenRouterLLM)
+        settings.llm_provider = "groq"
+        settings.groq_api_key = "test"
+        assert isinstance(build_llm(settings), GroqLLM)
 
     def test_tts_factory_selects_mock(self, settings):
         settings.tts_provider = "mock"

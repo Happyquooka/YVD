@@ -61,7 +61,7 @@ from filling the volume.
 | Situation | Result | Recovery |
 |-----------|--------|----------|
 | Search unavailable | `degraded` research, conceptual script | retry later or configure Tavily |
-| Gemini quota | stage retry with backoff, then heuristic only if explicitly allowed by policy | wait, lower frequency, or use heuristic intentionally |
+| OpenRouter/Groq quota | stage retry with backoff, then heuristic only if explicitly allowed by policy | wait, lower frequency, or use heuristic intentionally |
 | Edge TTS failure | narration stage failure | retry; mock only for testing |
 | One render format fails | other format preserved, run `partial` | inspect QA/render manifest, re-run |
 | QA finds a bad format | repair once by default | increase `MAX_QUALITY_REPAIRS` or fix config |
@@ -73,7 +73,7 @@ from filling the volume.
 - Keep the input JSON (`workspace/<job_id>/job_input.json`).
 - Keep `settings_snapshot` in the execution report (secrets redacted).
 - Use the same job id to overwrite a local package deliberately.
-- Offline mode and the heuristic writer are deterministic; Edge TTS and Gemini
+- Offline mode and the heuristic writer are deterministic; Edge TTS and the selected LLM provider
   are not byte-for-byte reproducible.
 
 ## Cost
@@ -81,7 +81,7 @@ from filling the volume.
 The default path costs nothing:
 
 - Wikipedia: keyless
-- Gemini: optional free tier
+- OpenRouter/Groq: model and provider-specific quotas apply
 - Edge TTS: free
 - FFmpeg/Pillow: local
 - Manim: local, optional

@@ -19,7 +19,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 QualityPreset = Literal["draft", "standard", "ultra"]
 OutputFormat = Literal["long_form", "shorts", "both"]
 SearchProviderName = Literal["wikipedia", "tavily", "none"]
-LLMProviderName = Literal["auto", "gemini", "heuristic"]
+LLMProviderName = Literal["auto", "openrouter", "groq", "heuristic"]
 TTSProviderName = Literal["edge", "mock"]
 
 
@@ -46,9 +46,11 @@ class Settings(BaseSettings):
     github_ref: str = "main"
 
     # LLM ------------------------------------------------------------------
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
-    gemini_temperature: float = Field(default=0.4, ge=0.0, le=2.0)
+    openrouter_api_key: str = ""
+    openrouter_model: str = "openrouter/free"
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    llm_temperature: float = Field(default=0.4, ge=0.0, le=2.0)
     llm_provider: LLMProviderName = "auto"
     allow_offline_llm: bool = True
     llm_timeout_seconds: int = Field(default=120, ge=10, le=600)
@@ -146,10 +148,10 @@ class Settings(BaseSettings):
             raise ValueError("SHORTS_TARGET_SECONDS must be below 180 seconds")
         if self.scene_target_seconds <= self.scene_min_seconds:
             raise ValueError("SCENE_TARGET_SECONDS must be greater than SCENE_MIN_SECONDS")
-        if self.llm_provider == "gemini" and not self.gemini_api_key and not self.allow_offline_llm:
-            raise ValueError(
-                "GEMINI_API_KEY is required when LLM_PROVIDER=gemini and "
-                "ALLOW_OFFLINE_LLM=false"
+        if self.llm_provider in {"openrouter", "groq"} and not getattr(self, f"{self.llm_provider}_api_key") and not self.allow_offline_llm:
+            raise ConfigError(
+                f"{self.llm_provider.upper()}_API_KEY is required when "
+                f"LLM_PROVIDER={self.llm_provider} and ALLOW_OFFLINE_LLM=false"
             )
         if self.search_provider == "tavily" and not self.search_api_key:
             # Graceful degradation is handled by the search factory; do not
@@ -159,10 +161,14 @@ class Settings(BaseSettings):
 
     # ------------------------------------------------------------------
     @property
-    def effective_llm_provider(self) -> Literal["gemini", "heuristic"]:
-        """Resolve ``auto`` without ever switching to a paid provider."""
+    def effective_llm_provider(self) -> Literal["openrouter", "groq", "heuristic"]:
+        """Resolve ``auto``: OpenRouter, then Groq, then offline heuristic."""
         if self.llm_provider == "auto":
-            return "gemini" if self.gemini_api_key else "heuristic"
+            if self.openrouter_api_key:
+                return "openrouter"
+            if self.groq_api_key:
+                return "groq"
+            return "heuristic"
         return self.llm_provider  # type: ignore[return-value]
 
     def render_preset(self, name: QualityPreset | None = None) -> dict:
@@ -208,7 +214,7 @@ class Settings(BaseSettings):
             if self.app_env in {"github", "production"} and not self.allow_offline_llm:
                 raise ConfigError("No LLM credentials and offline fallback is disabled")
             warnings.append(
-                "No GEMINI_API_KEY configured: using the deterministic offline "
+                "No OPENROUTER_API_KEY or GROQ_API_KEY configured: using the deterministic offline "
                 "writer. Output is suitable for pipeline testing, not publishing."
             )
         if self.search_provider == "tavily" and not self.search_api_key:

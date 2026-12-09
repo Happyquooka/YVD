@@ -45,7 +45,8 @@ class TestWorkflowYaml:
         assert job["timeout-minutes"] <= 120
         assert "actions/upload-artifact" in text
         assert "if: always()" in text
-        assert "${{ secrets.GEMINI_API_KEY }}" in text
+        assert "${{ secrets.OPENROUTER_API_KEY }}" in text
+        assert "${{ secrets.GROQ_API_KEY }}" in text
         # User inputs are passed to shell via environment variables, then quoted.
         assert "INPUT_TOPIC: ${{ github.event.inputs.topic }}" in text
         assert '--topic "${INPUT_TOPIC}"' in text
